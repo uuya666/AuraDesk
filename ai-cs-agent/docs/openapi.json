@@ -1,0 +1,5806 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AuraDesk 智能客服工作台 API",
+    "description": "Spring AI 入门案例接口文档。\n除 POST /api/chat/stream 返回 SSE 流外，其余接口统一返回 {code, message, data, timestamp}。\ncode=200 表示成功；400 参数错误；401 未登录 / 凭证错误；403 账号停用；404 资源不存在；409 状态冲突；500 服务异常；503 AI 不可用。\n除 /api/auth/register、/api/auth/login、/api/auth/logout、/api/auth/me 外，所有 /api/** 都需要先登录（JSESSIONID 会话）。\n",
+    "contact": {
+      "name": "AuraDesk 学习项目"
+    },
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:8080",
+      "description": "本地开发环境"
+    }
+  ],
+  "tags": [
+    {
+      "name": "01. 对话",
+      "description": "AI 客服对话：流式、同步、会话历史、工具轨迹"
+    },
+    {
+      "name": "04. 订单",
+      "description": "订单列表、分页、统计、详情（含明细）、状态流转与物流维护"
+    },
+    {
+      "name": "00. 登录与注册",
+      "description": "注册、登录、退出、当前登录用户"
+    },
+    {
+      "name": "02. 工单",
+      "description": "工单列表、详情、创建、状态流转、指派、统计"
+    },
+    {
+      "name": "06. AI 元信息",
+      "description": "模型连通性、工具清单、工单智能归类"
+    },
+    {
+      "name": "05. 基础数据",
+      "description": "全局数据字典"
+    },
+    {
+      "name": "03. 知识库",
+      "description": "知识库文章增删改查（AI 回答的事实来源）"
+    },
+    {
+      "name": "07. 商品",
+      "description": "商品分页/详情/增删改、上下架"
+    },
+    {
+      "name": "09. 用户",
+      "description": "用户分页/详情/增删改、启停用、订单聚合"
+    },
+    {
+      "name": "08. 商品分类",
+      "description": "多级分类：查询/新增/修改/删除"
+    },
+    {
+      "name": "10. 报表",
+      "description": "每日售货：按天汇总、当天明细、导出 Excel"
+    },
+    {
+      "name": "11. 智能导购",
+      "description": "自然语言需求解析、向量召回、匹配度排序与推荐理由；含无匹配 / 降级处理"
+    },
+    {
+      "name": "12. 智能体",
+      "description": "统一调用入口、智能体清单与健康检查、路由规则增删查"
+    },
+    {
+      "name": "13. 提示词库",
+      "description": "提示词模板的查询、试渲染、维护与版本递增；首页 AI 输入区的「提示词」按钮使用"
+    }
+  ],
+  "paths": {
+    "/api/tickets/{id}/status": {
+      "put": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "工单状态流转",
+        "description": "合法流转：PENDING→PROCESSING/CLOSED，PROCESSING→PENDING/RESOLVED/CLOSED，RESOLVED→PROCESSING/CLOSED；非法流转返回 409",
+        "operationId": "updateStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/{id}/assign": {
+      "put": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "指派处理人",
+        "description": "指派后待处理工单自动进入处理中；已关闭工单不可指派（409）",
+        "operationId": "assign",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketAssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{id}": {
+      "get": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "商品详情",
+        "description": "不存在返回 404",
+        "operationId": "detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RProductVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "修改商品",
+        "description": "改价不影响历史订单（明细里存的是下单时快照）",
+        "operationId": "update",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RProductVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "删除商品",
+        "description": "被订单明细引用时返回 409，请改为下架",
+        "operationId": "delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/{id}/status": {
+      "put": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "上架 / 下架",
+        "description": "ON_SALE 上架（分类停用则 409）/ OFF_SHELF 下架",
+        "operationId": "updateStatus_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RProductVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-categories/{id}": {
+      "get": {
+        "tags": [
+          "08. 商品分类"
+        ],
+        "summary": "分类详情",
+        "description": "不存在返回 404",
+        "operationId": "detail_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCategoryVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "08. 商品分类"
+        ],
+        "summary": "修改分类",
+        "description": "可以挂到任意层级，但不能挂到自己或自己的子分类下（409）",
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorySaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCategoryVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "08. 商品分类"
+        ],
+        "summary": "删除分类",
+        "description": "下面还有子分类或商品时返回 409",
+        "operationId": "delete_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/status": {
+      "put": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "订单状态流转",
+        "description": "PAID→SHIPPED→DELIVERED→COMPLETED，任意状态可转 REFUNDING；发货前必须有运单号；非法流转返回 409",
+        "operationId": "updateStatus_2",
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ROrderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}/logistics": {
+      "put": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "修改物流信息",
+        "description": "只更新传入的字段；已完成的订单不允许修改",
+        "operationId": "updateLogistics",
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderLogisticsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ROrderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge/{id}": {
+      "get": {
+        "tags": [
+          "03. 知识库"
+        ],
+        "summary": "知识库详情",
+        "operationId": "detail_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RKnowledgeArticle"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "03. 知识库"
+        ],
+        "summary": "修改知识库文章",
+        "operationId": "update_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RKnowledgeArticle"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "03. 知识库"
+        ],
+        "summary": "删除知识库文章",
+        "operationId": "delete_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/{id}": {
+      "get": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "用户详情",
+        "description": "带订单数与累计消费；不存在返回 404",
+        "operationId": "detail_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "修改用户",
+        "description": "手机号重复返回 409；备注传空串表示清空",
+        "operationId": "update_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "删除用户",
+        "description": "还有订单/会话/工单时返回 409，请改为停用",
+        "operationId": "delete_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/{id}/status": {
+      "put": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "启用 / 停用",
+        "description": "停用只是档案标记，历史订单、会话、工单照常可查",
+        "operationId": "updateStatus_3",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets": {
+      "get": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "工单分页列表",
+        "description": "支持按状态、优先级、关键词（标题/工单号/客户名）筛选",
+        "operationId": "page",
+        "parameters": [
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPageResultTicket"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "创建工单",
+        "description": "手工建单；AI 通过 createTicket 工具建单走的是同一套业务规则",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TicketCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "商品分页列表",
+        "description": "支持分类、状态、关键词（商品名/编号）筛选，按更新时间倒序",
+        "operationId": "page_1",
+        "parameters": [
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPageResultProductVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "新增商品",
+        "description": "商品编号后端生成；分类必须存在且启用",
+        "operationId": "create_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RProductVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/product-categories": {
+      "get": {
+        "tags": [
+          "08. 商品分类"
+        ],
+        "summary": "分类列表",
+        "description": "先序平铺，带 depth / pathName / childrenCount；支持名称搜索与启用状态筛选",
+        "operationId": "list",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListCategoryVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "08. 商品分类"
+        ],
+        "summary": "新增分类",
+        "description": "parentId 为空或 0 表示一级分类；层级不限，同一上级下不允许重名",
+        "operationId": "create_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorySaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCategoryVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/knowledge": {
+      "get": {
+        "tags": [
+          "03. 知识库"
+        ],
+        "summary": "知识库列表",
+        "description": "支持关键词与分类筛选，按更新时间倒序",
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListKnowledgeArticle"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "03. 知识库"
+        ],
+        "summary": "新增知识库文章",
+        "operationId": "create_3",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RKnowledgeArticle"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers": {
+      "get": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "用户全量列表",
+        "description": "前端左上角的客户切换器与各业务下拉使用，含停用用户",
+        "operationId": "list_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListCustomer"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "新增用户",
+        "description": "手机号全表唯一，重复返回 409",
+        "operationId": "create_4",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerSaveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat": {
+      "post": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "同步对话",
+        "description": "一次性返回完整回答，便于对比流式实现。与流式接口共用同一份记忆（同一个 conversationId 可交替调用）",
+        "operationId": "chat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RChatReplyVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/stream": {
+      "post": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "流式对话（SSE）",
+        "description": "返回 text/event-stream，事件类型：meta / tool / delta / done / error。\ndata 均为单行 JSON。前端需按行解析，详见 docs/03-接口文档.md。\n多轮上下文按 conversationId 从 SPRING_AI_CHAT_MEMORY 取，重启服务不丢；不传则新建会话。\n",
+        "operationId": "stream",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/stream/{traceId}/cancel": {
+      "post": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "停止生成",
+        "description": "按 traceId 取消正在进行的流式对话：上游订阅被 dispose，SSE 补发一个 canceled 事件（已生成的部分仍会落库）",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "name": "traceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RBoolean"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "注册",
+        "description": "手机号必填；账号选填（留空自动生成唯一账号，手动填写则校验占用，重复 409）。注册成功直接建立会话，不用再登录一次。",
+        "operationId": "register",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RLoginUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "退出登录",
+        "description": "清掉会话里的登录人；重复调用不报错",
+        "operationId": "logout",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "登录",
+        "description": "account 传手机号或账号，loginType=PHONE/ACCOUNT 指定方式（不传自动判断）；口令错误 401，账号停用 403",
+        "operationId": "login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RLoginUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/analyze": {
+      "post": {
+        "tags": [
+          "06. AI 元信息"
+        ],
+        "summary": "工单智能归类",
+        "description": "输入一段问题描述，返回结构化结果：category / priority / title / summary（由 LLM 结构化输出）",
+        "operationId": "analyze",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyzeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicketAnalysis"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/{id}": {
+      "get": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "工单详情",
+        "operationId": "detail_4",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicket"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/stats": {
+      "get": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "工单统计",
+        "description": "看板卡片数据",
+        "operationId": "stats",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RTicketStatsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tickets/demo/error": {
+      "get": {
+        "tags": [
+          "02. 工单"
+        ],
+        "summary": "触发业务异常示例",
+        "description": "仅用于演示统一异常结构，业务代码可删除",
+        "operationId": "demoError",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders": {
+      "get": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "按客户查询订单",
+        "description": "按创建时间倒序，返回数组（对话页订单卡使用）",
+        "operationId": "list_3",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListOrderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/{orderNo}": {
+      "get": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "按订单号查询订单详情",
+        "description": "含商品明细 items[] 与件数合计，订单不存在返回 404",
+        "operationId": "detail_5",
+        "parameters": [
+          {
+            "name": "orderNo",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ROrderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/stats": {
+      "get": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "订单统计",
+        "description": "总数与各状态数量，供订单页顶部统计卡使用",
+        "operationId": "stats_1",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ROrderStatsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/orders/page": {
+      "get": {
+        "tags": [
+          "04. 订单"
+        ],
+        "summary": "订单分页列表",
+        "description": "支持客户、状态、关键词（订单号/商品名）筛选，附带件数合计",
+        "operationId": "page_2",
+        "parameters": [
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPageResultOrderInfo"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/dicts": {
+      "get": {
+        "tags": [
+          "05. 基础数据"
+        ],
+        "summary": "全局数据字典",
+        "description": "返回 ticketStatus / ticketCategory / ticketPriority / orderStatus / logisticsStatus / customerLevel / knowledgeCategory / productStatus 八组映射",
+        "operationId": "dicts",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RMapStringMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/stats": {
+      "get": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "用户统计",
+        "description": "总数 / VIP / 普通 / 停用",
+        "operationId": "stats_2",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerStatsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/page": {
+      "get": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "用户分页列表",
+        "description": "支持等级、状态、关键词（姓名/手机号）筛选，按注册时间倒序",
+        "operationId": "page_3",
+        "parameters": [
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 10
+            }
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "enabled",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPageResultCustomerVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/customers/lookup": {
+      "get": {
+        "tags": [
+          "09. 用户"
+        ],
+        "summary": "按用户 ID / 手机号 / 订单号定位用户",
+        "description": "顶栏搜索切换当前用户用；纯数字先当 ID 再当手机号，其余按订单号查，找不到返回 404",
+        "operationId": "lookup",
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RCustomerLookupVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/traces/{traceId}": {
+      "get": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "查询某轮的工具调用轨迹",
+        "description": "traceId 来自流式事件的 meta 或同步返回",
+        "operationId": "traces",
+        "parameters": [
+          {
+            "name": "traceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListToolTrace"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/metrics/daily": {
+      "get": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "会话指标按天统计",
+        "description": "按日期聚合工具调用次数、AI 总耗时与总 token，供右侧「查询」按钮画曲线图。日期不传默认近 14 天，区间上限 92 天",
+        "operationId": "metricsDaily",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RChatMetricsVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations": {
+      "get": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "客户会话列表",
+        "description": "按客户查询历史会话，按更新时间倒序",
+        "operationId": "conversations",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListConversation"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "清空客户全部会话",
+        "description": "删除指定客户的 conversation、chat_message 记录，并清除每个会话对应的模型记忆；返回删除数量",
+        "operationId": "clearAll",
+        "parameters": [
+          {
+            "name": "customerId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RInteger"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversationId}/messages": {
+      "get": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "会话消息历史",
+        "description": "按时间正序返回该会话的全部消息",
+        "operationId": "messages",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListChatMessage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "当前登录用户",
+        "description": "页面刷新后用它恢复身份；未登录 401，账号停用 403",
+        "operationId": "me",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RLoginUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/tools": {
+      "get": {
+        "tags": [
+          "06. AI 元信息"
+        ],
+        "summary": "AI 可用工具清单",
+        "description": "反射 TicketTools / WeatherTools 上的 @Tool 方法，合并去重后返回",
+        "operationId": "tools",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai/health": {
+      "get": {
+        "tags": [
+          "06. AI 元信息"
+        ],
+        "summary": "模型连通性检查",
+        "description": "发一条最小请求；status=UP 表示 Key、base-url、model 均正确。失败时 HTTP 仍为 200，看 data.status",
+        "operationId": "health",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RAiHealthVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/chat/conversations/{conversationId}": {
+      "delete": {
+        "tags": [
+          "01. 对话"
+        ],
+        "summary": "删除会话",
+        "description": "同时清除 chat_message 消息、conversation 记录，以及 SPRING_AI_CHAT_MEMORY 中该会话的模型记忆",
+        "operationId": "clear",
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/profile": {
+      "put": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "修改个人资料",
+        "description": "只开放姓名与账号；手机号是登录凭据不可改，等级与状态由运营维护。账号留空表示不再用账号登录，换成别人的账号 409",
+        "operationId": "updateProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RLoginUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/avatar": {
+      "post": {
+        "tags": [
+          "00. 登录与注册"
+        ],
+        "summary": "上传头像",
+        "description": "multipart/form-data，字段名 file；JPG/PNG/WebP，≤2MB（服务端上限 5MB）。上传成功后返回带新 avatar 直链的登录人信息",
+        "operationId": "uploadAvatar",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                },
+                "required": [
+                  "file"
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RLoginUserVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/sales/daily": {
+      "get": {
+        "tags": [
+          "10. 报表"
+        ],
+        "summary": "售货汇总（按日/周/月/年）",
+        "description": "按支付时间归日（缺支付时间用下单时间）；退款中单列、不计入净销售额。granularity 支持 day/week/month/year（默认 day），按周/月/年切换聚合粒度。日期不传默认近 14 天，区间上限 92 天",
+        "operationId": "salesDaily",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "起始日期（含），默认 endDate-13 天"
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "结束日期（含），默认今天"
+          },
+          {
+            "name": "granularity",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "day",
+              "enum": ["day", "week", "month", "year"]
+            },
+            "description": "聚合粒度：day 按天 / week 按周 / month 按月 / year 按年，默认 day"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RSalesReportVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/sales/details": {
+      "get": {
+        "tags": [
+          "10. 报表"
+        ],
+        "summary": "某天售货明细",
+        "description": "传 date 只看那一天；不传则按 startDate/endDate 返回区间内明细，最多 500 条",
+        "operationId": "salesDetails",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "起始日期（含），默认 endDate-13 天"
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "结束日期（含），默认今天"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "指定某一天，传了就忽略 startDate/endDate"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 500
+            },
+            "description": "最大 500"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SalesDetailVO"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/reports/sales/export": {
+      "get": {
+        "tags": [
+          "10. 报表"
+        ],
+        "summary": "导出售货 Excel",
+        "description": "xlsx 两个 Sheet：按天汇总（含合计行）、售货明细；文件名带日期区间",
+        "operationId": "salesExport",
+        "parameters": [
+          {
+            "name": "startDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "起始日期（含），默认 endDate-13 天"
+          },
+          {
+            "name": "endDate",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "结束日期（含），默认今天"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "xlsx 二进制流",
+            "content": {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/vector-search": {
+      "get": {
+        "tags": [
+          "07. 商品"
+        ],
+        "summary": "商品语义检索（pgvector）",
+        "description": "在 PostgreSQL 的 product_vector_store 里按余弦相似度召回商品，返回四段式条目",
+        "operationId": "vectorSearch",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topK",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 3
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListProductVectorHit"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/recommend": {
+      "post": {
+        "tags": [
+          "11. 智能导购"
+        ],
+        "summary": "商品智能推荐",
+        "description": "一句话需求 → 结构化画像 → pgvector 召回 → 语义+约束打分排序。无匹配返回 status=EMPTY 并给同类兜底与改写建议；向量/模型不可用降级为关键词检索，HTTP 仍为 200。",
+        "operationId": "recommendProducts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductNeedRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RProductRecommendVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/products/recommend/health": {
+      "get": {
+        "tags": [
+          "11. 智能导购"
+        ],
+        "summary": "智能导购自检",
+        "description": "向量索引是否就绪、商品向量条数、embedding 模型与维度；排查「推不出来」先看这里",
+        "operationId": "advisorHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RAdvisorStatusVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/invoke": {
+      "post": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "智能体统一调用",
+        "description": "交给路由智能体：preferredAgent → 路由规则 → 默认模块 → 可用兜底。出参统一为 requestId / agentId / status / answer / data / steps / route；执行失败也是同一结构（success=false，HTTP 200）。",
+        "operationId": "invokeAgent",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RAgentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/info": {
+      "get": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "智能体清单",
+        "description": "已注册的智能体、能力标签与健康状态",
+        "operationId": "agentInfo",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListAgentInfoVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/health": {
+      "get": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "智能体健康检查",
+        "description": "返回 {agentId: {up, detail}}，适合探针轮询；不健康不会自动摘流",
+        "operationId": "agentHealth",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/routes": {
+      "get": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "路由规则列表",
+        "description": "含 yml 装载的规则与运行时新增的规则；loadErrors 列出被跳过的无效配置",
+        "operationId": "listRoutes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "新增路由规则",
+        "description": "立即生效（内存态，重启后以 application.yml 为准）。targetAgent 必须已注册，不能指向 router",
+        "operationId": "addRoute",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoutingRuleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RRoutingRule"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agent/routes/{id}": {
+      "delete": {
+        "tags": [
+          "12. 智能体"
+        ],
+        "summary": "删除路由规则",
+        "description": "只删运行时规则；yml 里的规则重启后会恢复",
+        "operationId": "removeRoute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts": {
+      "get": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "提示词列表",
+        "description": "默认只返回已发布模板；status=ALL 时连草稿与归档一起返回，供后台管理页；按场景、排序号排",
+        "operationId": "listPrompts",
+        "parameters": [
+          {
+            "name": "scene",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "PUBLISHED（默认）/ DRAFT / ARCHIVED / ALL",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "新增提示词",
+        "description": "promptKey 重复返回 409；status 默认 PUBLISHED，version 默认 1.0.0",
+        "operationId": "createPrompt",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/scenes": {
+      "get": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "场景分组",
+        "description": "筛选标签用：场景标识、中文名与该场景模板数；all=true 连没有模板的已知场景一起返回（count=0）",
+        "operationId": "promptScenes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RListPromptSceneVO"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "description": "true 时含空场景，后台下拉框用",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ]
+      }
+    },
+    "/api/prompts/resolve": {
+      "get": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "智能体取当前模板",
+        "description": "按场景与渠道取排序最靠前的已发布模板；没有返回 null，调用方回落到内置提示词",
+        "operationId": "resolvePrompt",
+        "parameters": [
+          {
+            "name": "agentId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "channel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/{id}": {
+      "get": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "提示词详情",
+        "operationId": "getPrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "修改提示词",
+        "description": "正文变更自动 patch 版本 +1；标识不可改；已归档返回 409",
+        "operationId": "updatePrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptSaveRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "删除提示词（等价归档）",
+        "operationId": "deletePrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/{id}/render": {
+      "post": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "试渲染",
+        "description": "把变量填进正文；缺必填变量时返回 missing 列表，正文里保留 {{name}}，HTTP 仍为 200",
+        "operationId": "renderPrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PromptRenderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptRenderVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/{id}/use": {
+      "post": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "标记一次套用",
+        "description": "输入区每用一次 +1，用来判断哪些模板真有人用",
+        "operationId": "usePrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RPromptTemplateVO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/prompts/{id}/archive": {
+      "post": {
+        "tags": [
+          "13. 提示词库"
+        ],
+        "summary": "归档提示词",
+        "description": "保留记录，不再出现在列表里；归档后不能再编辑",
+        "operationId": "archivePrompt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "TicketStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "RTicket": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/Ticket"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Ticket": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "ticketNo": {
+            "type": "string"
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "aiSummary": {
+            "type": "string"
+          },
+          "assignee": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "TicketAssignRequest": {
+        "type": "object",
+        "properties": {
+          "assignee": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "assignee"
+        ]
+      },
+      "ProductSaveRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "price": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 0
+          },
+          "status": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "categoryId",
+          "name",
+          "price",
+          "stock"
+        ]
+      },
+      "ProductVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "categoryName": {
+            "type": "string"
+          },
+          "categoryPath": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RProductVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProductVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProductStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "CategorySaveRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "CategoryVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "parentName": {
+            "type": "string"
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "productCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "childrenCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "depth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pathName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RCategoryVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CategoryVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderStatusRequest": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "OrderInfo": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderNo": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "payTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "logisticsCompany": {
+            "type": "string"
+          },
+          "trackingNo": {
+            "type": "string"
+          },
+          "logisticsStatus": {
+            "type": "string"
+          },
+          "logisticsInfo": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          },
+          "totalQuantity": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "OrderItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "orderId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "subtotal": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ROrderInfo": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrderInfo"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderLogisticsRequest": {
+        "type": "object",
+        "properties": {
+          "logisticsCompany": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "trackingNo": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "logisticsStatus": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 0
+          },
+          "logisticsInfo": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          }
+        }
+      },
+      "KnowledgeSaveRequest": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "keywords": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "category",
+          "content",
+          "title"
+        ]
+      },
+      "KnowledgeArticle": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "keywords": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RKnowledgeArticle": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/KnowledgeArticle"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CustomerSaveRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "account": {
+            "type": "string",
+            "pattern": "^$|^[A-Za-z][A-Za-z0-9_]{3,19}$"
+          },
+          "level": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 0
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "required": [
+          "name",
+          "phone"
+        ]
+      },
+      "CustomerVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RCustomerVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomerVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CustomerStatusRequest": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "integer",
+            "format": "int32",
+            "maximum": 1,
+            "minimum": 0
+          }
+        },
+        "required": [
+          "enabled"
+        ]
+      },
+      "TicketCreateRequest": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 5000,
+            "minLength": 0
+          },
+          "category": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "conversationId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "assignee": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "content",
+          "customerId",
+          "title"
+        ]
+      },
+      "ChatRequest": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 0
+          },
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          },
+          "intent": {
+            "type": "string",
+            "description": "chat（默认）走大模型；advisor 走导购轮次（按原话推荐，或按 productId 出购买方案）",
+            "enum": [
+              "chat",
+              "advisor"
+            ]
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int64",
+            "description": "仅 intent=advisor 时有效：带上表示「就这件」，返回购买方案"
+          }
+        },
+        "required": [
+          "customerId",
+          "message"
+        ]
+      },
+      "ChatReplyVO": {
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "toolTraces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolTrace"
+            }
+          },
+          "usage": {
+            "$ref": "#/components/schemas/TokenUsageVO"
+          },
+          "advisor": {
+            "$ref": "#/components/schemas/ChatAdvisorVO"
+          }
+        }
+      },
+      "RChatReplyVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ChatReplyVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TokenUsageVO": {
+        "type": "object",
+        "properties": {
+          "promptTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completionTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalTokens": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ToolTrace": {
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "args": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SseEmitter": {
+        "type": "object",
+        "properties": {
+          "timeout": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "RBoolean": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "boolean"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 0
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^1[3-9]\\d{9}$"
+          },
+          "account": {
+            "type": "string",
+            "description": "登录账号（选填）：留空则系统自动生成唯一账号（u+手机号后8位，冲突追加序号）",
+            "pattern": "^$|^[A-Za-z][A-Za-z0-9_]{3,19}$"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 6
+          },
+          "confirmPassword": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "confirmPassword",
+          "name",
+          "password",
+          "phone"
+        ]
+      },
+      "LoginUserVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string",
+            "description": "头像直链（阿里云 OSS），未上传为 null"
+          },
+          "level": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalAmount": {
+            "type": "number"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "loginAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RLoginUserVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/LoginUserVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RVoid": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {},
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          },
+          "loginType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "account",
+          "password"
+        ]
+      },
+      "AnalyzeRequest": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "RTicketAnalysis": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketAnalysis"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TicketAnalysis": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      },
+      "PageResultTicket": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ticket"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RPageResultTicket": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultTicket"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RTicketStatsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/TicketStatsVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TicketStatsVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "processing": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "resolved": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "closed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "urgent": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResultProductVO": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductVO"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RPageResultProductVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultProductVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListCategoryVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListOrderInfo": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderInfo"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "OrderStatsVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "paid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "shipped": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "delivered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "completed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "refunding": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ROrderStatsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/OrderStatsVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResultOrderInfo": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderInfo"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RPageResultOrderInfo": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultOrderInfo"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListKnowledgeArticle": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KnowledgeArticle"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RMapStringMapStringString": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              }
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Customer": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastLoginAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RListCustomer": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Customer"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CustomerStatsVO": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vip": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "normal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "disabled": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RCustomerStatsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomerStatsVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "PageResultCustomerVO": {
+        "type": "object",
+        "properties": {
+          "list": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerVO"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageNum": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "pages": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RPageResultCustomerVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PageResultCustomerVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CustomerLookupVO": {
+        "type": "object",
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/CustomerVO"
+          },
+          "matchType": {
+            "type": "string"
+          },
+          "matchedOrderNo": {
+            "type": "string"
+          }
+        }
+      },
+      "RCustomerLookupVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/CustomerLookupVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListToolTrace": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ToolTrace"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RChatMetricsVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ChatMetricsVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChatMetricsVO": {
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date"
+          },
+          "end": {
+            "type": "string",
+            "format": "date"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMetricsDayVO"
+            }
+          }
+        }
+      },
+      "ChatMetricsDayVO": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "toolCalls": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "totalTokens": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Conversation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RListConversation": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Conversation"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChatMessage": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "conversationId": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "traceId": {
+            "type": "string"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "promptTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completionTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalTokens": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RListChatMessage": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessage"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListString": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AiHealthVO": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "latencyMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "RAiHealthVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AiHealthVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RInteger": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProfileUpdateRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1
+          },
+          "account": {
+            "type": "string",
+            "pattern": "^$|^[A-Za-z][A-Za-z0-9_]{3,19}$"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "DailySalesVO": {
+        "type": "object",
+        "description": "某一天的售货汇总；没有售货的日子也返回一行 0",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "description": "周期起始日期（天=当天，周=周一，月=1 号，年=1 月 1 号）"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示标签：天=yyyy-MM-dd，周=MM-dd ~ MM-dd，月=yyyy-MM，年=yyyy"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "refundAmount": {
+            "type": "number",
+            "description": "退款中的金额"
+          },
+          "netAmount": {
+            "type": "number",
+            "description": "净销售额 = amount - refundAmount"
+          },
+          "customerCount": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "SalesTotalsVO": {
+        "type": "object",
+        "properties": {
+          "orderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "refundAmount": {
+            "type": "number"
+          },
+          "netAmount": {
+            "type": "number"
+          },
+          "customerCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "days": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SalesReportVO": {
+        "type": "object",
+        "properties": {
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/SalesTotalsVO"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailySalesVO"
+            }
+          }
+        }
+      },
+      "SalesDetailVO": {
+        "type": "object",
+        "properties": {
+          "orderNo": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "amount": {
+            "type": "number"
+          },
+          "status": {
+            "type": "string"
+          },
+          "statusText": {
+            "type": "string"
+          },
+          "payTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RSalesReportVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/SalesReportVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ProductVectorHit": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "description": "完整分类路径"
+          },
+          "description": {
+            "type": "string"
+          },
+          "price": {
+            "type": "string",
+            "description": "两位小数"
+          },
+          "stock": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ON_SALE",
+              "OFF_SHELF"
+            ]
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "余弦相似度"
+          }
+        }
+      },
+      "RListProductVectorHit": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductVectorHit"
+            }
+          }
+        }
+      },
+      "ProductNeedRequest": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "客户原话，预算 / 品类 / 排除项都写在里面",
+            "maxLength": 500
+          },
+          "topK": {
+            "type": "integer",
+            "format": "int32",
+            "description": "返回条数 1~10，默认 3",
+            "minimum": 1,
+            "maximum": 10
+          }
+        },
+        "required": [
+          "message"
+        ]
+      },
+      "NeedProfileVO": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "品类，解析不出为 null"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "excludes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "budgetMin": {
+            "type": "number"
+          },
+          "budgetMax": {
+            "type": "number"
+          },
+          "budgetText": {
+            "type": "string",
+            "description": "预算的展示文案，如「500 元以内」"
+          },
+          "scene": {
+            "type": "string",
+            "description": "使用场景，如「送长辈」"
+          },
+          "summary": {
+            "type": "string",
+            "description": "一句话摘要"
+          },
+          "source": {
+            "type": "string",
+            "description": "LLM 或 RULE；RULE 表示模型解析失败已降级"
+          }
+        }
+      },
+      "ProductMatchVO": {
+        "type": "object",
+        "properties": {
+          "rank": {
+            "type": "integer",
+            "format": "int32",
+            "description": "排名，从 1 开始"
+          },
+          "productId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "productNo": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "price": {
+            "type": "number"
+          },
+          "priceText": {
+            "type": "string",
+            "description": "展示价，如 ¥399.00"
+          },
+          "stock": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "ON_SALE / OFF_SALE"
+          },
+          "attributes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "matchScore": {
+            "type": "number",
+            "format": "double",
+            "description": "匹配度原始值 0~1"
+          },
+          "matchPercent": {
+            "type": "integer",
+            "format": "int32",
+            "description": "匹配度百分数 0~100"
+          },
+          "semanticScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "constraintScore": {
+            "type": "number",
+            "format": "double"
+          },
+          "fallback": {
+            "type": "boolean",
+            "description": "是否来自无匹配时的同类兜底"
+          }
+        }
+      },
+      "RecommendStageVO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "阶段名，如「需求解析」「严格匹配」「放宽预算」"
+          },
+          "candidates": {
+            "type": "integer",
+            "format": "int32",
+            "description": "本阶段候选数"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32",
+            "description": "通过约束保留数"
+          },
+          "note": {
+            "type": "string",
+            "description": "人话说明，失败时写原因"
+          }
+        }
+      },
+      "ProductRecommendVO": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "need": {
+            "$ref": "#/components/schemas/NeedProfileVO"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductMatchVO"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "status": {
+            "type": "string",
+            "description": "OK / RELAXED / EMPTY / DEGRADED / FAILED"
+          },
+          "notice": {
+            "type": "string",
+            "description": "面向客户的一句话说明"
+          },
+          "suggestions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "degraded": {
+            "type": "boolean"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecommendStageVO"
+            }
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "AdvisorStatusVO": {
+        "type": "object",
+        "properties": {
+          "ready": {
+            "type": "boolean",
+            "description": "向量索引是否就绪"
+          },
+          "indexed": {
+            "type": "integer",
+            "format": "int32",
+            "description": "商品向量条数，0 表示索引没建起来"
+          },
+          "model": {
+            "type": "string"
+          },
+          "dimensions": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "similarityThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "provider": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentRequest": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "用户原话 / 指令",
+            "maxLength": 2000
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "会话标识，对话类模块据此接上下文"
+          },
+          "preferredAgent": {
+            "type": "string",
+            "description": "指定模块，填了就跳过路由"
+          },
+          "params": {
+            "type": "object",
+            "description": "结构化参数，优先级高于从 input 解析出的值",
+            "additionalProperties": true
+          },
+          "context": {
+            "type": "object",
+            "description": "只读上下文，如 page / level；参与路由匹配",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "AgentStep": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "步骤名：路由 / 检索 / 调用下游 / 生成回答"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "success": {
+            "type": "boolean",
+            "description": "这一步是否成功；失败不代表整体失败"
+          }
+        }
+      },
+      "AgentRoute": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string",
+            "description": "最终处理者"
+          },
+          "ruleId": {
+            "type": "string",
+            "description": "命中的规则 id；指定 agent 时为 explicit"
+          },
+          "reason": {
+            "type": "string",
+            "description": "人话说明"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32",
+            "description": "规则得分，0 表示默认兜底"
+          },
+          "explicit": {
+            "type": "boolean",
+            "description": "是否由调用方显式指定"
+          }
+        }
+      },
+      "AgentResponse": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "agentId": {
+            "type": "string"
+          },
+          "agentName": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "description": "OK / FAILED"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "answer": {
+            "type": "string",
+            "description": "说人话的答复，可直接展示"
+          },
+          "data": {
+            "type": "object",
+            "description": "业务数据；公共字段 routedTo / routeRule / matchedRules",
+            "additionalProperties": true
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentStep"
+            }
+          },
+          "route": {
+            "$ref": "#/components/schemas/AgentRoute"
+          },
+          "costMs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "AGENT_INVALID_INPUT / NOT_SUPPORTED / TIMEOUT / UPSTREAM_UNAVAILABLE / INTERNAL"
+          },
+          "errorMessage": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentInfoVO": {
+        "type": "object",
+        "properties": {
+          "agentId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "order": {
+            "type": "integer",
+            "format": "int32",
+            "description": "越小越优先"
+          },
+          "up": {
+            "type": "boolean"
+          },
+          "healthDetail": {
+            "type": "string"
+          }
+        }
+      },
+      "RoutingRule": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "targetAgent": {
+            "type": "string",
+            "description": "目标模块的 descriptor.id"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "基础分，越大越优先"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "regex": {
+            "type": "string",
+            "description": "可选正则，命中额外加分"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "RoutingRuleRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "targetAgent": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer",
+            "format": "int32",
+            "description": "默认 50",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "默认 true"
+          },
+          "keywords": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "regex": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "targetAgent"
+        ]
+      },
+      "RProductRecommendVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/ProductRecommendVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RAdvisorStatusVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AdvisorStatusVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RAgentResponse": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/AgentResponse"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RRoutingRule": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RoutingRule"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListAgentInfoVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentInfoVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RMapStringObject": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ChatAdvisorVO": {
+        "type": "object",
+        "description": "导购富数据：mode=recommend 带推荐结果，mode=purchase 带购买方案",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "recommend / purchase",
+            "enum": [
+              "recommend",
+              "purchase"
+            ]
+          },
+          "recommend": {
+            "$ref": "#/components/schemas/ProductRecommendVO"
+          },
+          "purchase": {
+            "type": "object",
+            "description": "购买方案：found / name / unitPrice / quantity / total / stock / stockEnough / onSale",
+            "additionalProperties": true
+          }
+        }
+      },
+      "PromptVariableVO": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "占位符名，对应正文里的 {{name}}"
+          },
+          "label": {
+            "type": "string",
+            "description": "给人看的字段名"
+          },
+          "required": {
+            "type": "boolean",
+            "description": "是否必填；选填留空时替换成空串"
+          },
+          "example": {
+            "type": "string",
+            "description": "输入框占位提示"
+          }
+        }
+      },
+      "PromptTemplateVO": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "promptKey": {
+            "type": "string",
+            "description": "唯一标识，如 product-advisor.recommend"
+          },
+          "name": {
+            "type": "string"
+          },
+          "scene": {
+            "type": "string",
+            "description": "product-advisor / product-order / knowledge-qa / sales-report / chat / router"
+          },
+          "sceneLabel": {
+            "type": "string",
+            "description": "场景中文名，前端不用自己映射"
+          },
+          "channel": {
+            "type": "string",
+            "description": "chat / api / all"
+          },
+          "description": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string",
+            "description": "提示词正文，变量写 {{name}}"
+          },
+          "outputSpec": {
+            "type": "string"
+          },
+          "constraints": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "description": "语义化版本，正文变更自动 patch +1"
+          },
+          "status": {
+            "type": "string",
+            "description": "PUBLISHED / DRAFT / ARCHIVED"
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "useCount": {
+            "type": "integer",
+            "format": "int32",
+            "description": "被套用次数"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVariableVO"
+            }
+          }
+        }
+      },
+      "PromptRenderVO": {
+        "type": "object",
+        "properties": {
+          "promptId": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "promptKey": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string",
+            "description": "渲染后的正文；缺必填变量时保留 {{name}}"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PromptSceneVO": {
+        "type": "object",
+        "properties": {
+          "scene": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PromptRenderRequest": {
+        "type": "object",
+        "properties": {
+          "vars": {
+            "type": "object",
+            "description": "变量名 → 值",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PromptSaveRequest": {
+        "type": "object",
+        "properties": {
+          "promptKey": {
+            "type": "string",
+            "description": "仅新增时生效，创建后不可改",
+            "maxLength": 64
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "scene": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "channel": {
+            "type": "string",
+            "description": "默认 chat",
+            "maxLength": 16
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "content": {
+            "type": "string",
+            "description": "正文，变量写 {{name}}"
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptVariableVO"
+            }
+          },
+          "outputSpec": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "constraints": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "version": {
+            "type": "string",
+            "description": "不传则新增默认 1.0.0；修改时正文变更自动 patch +1",
+            "maxLength": 16
+          },
+          "status": {
+            "type": "string",
+            "description": "DRAFT / PUBLISHED，修改时不能传 ARCHIVED",
+            "maxLength": 16
+          },
+          "sortNo": {
+            "type": "integer",
+            "format": "int32",
+            "description": "默认 100"
+          },
+          "changeNote": {
+            "type": "string",
+            "description": "本次改动说明",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "name",
+          "scene",
+          "content"
+        ]
+      },
+      "RPromptTemplateVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PromptTemplateVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RPromptRenderVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "$ref": "#/components/schemas/PromptRenderVO"
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListPromptTemplateVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptTemplateVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "RListPromptSceneVO": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PromptSceneVO"
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      }
+    }
+  }
+}

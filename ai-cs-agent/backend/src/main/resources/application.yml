@@ -1,0 +1,248 @@
+server:
+  port: 8082
+  servlet:
+    encoding:
+      charset: UTF-8
+      force: true
+
+spring:
+  application:
+    name: cs-agent
+
+  # ---------------- 数据源：MySQL 主库 + PostgreSQL 知识库 ----------------
+  # 引入 dynamic-datasource 后，原来平铺的 spring.datasource.url/username 不再生效，
+  # 必须挪进 dynamic.datasource.<名字> 下；primary 指定默认库（业务表全在 mysql）。
+  # 知识库的 Mapper 用 @DS("pg") 切到 PG，其他业务代码完全不用改。
+  datasource:
+    dynamic:
+      primary: mysql
+      # strict：@DS 写了不存在的库名时直接报错，避免静默回退主库把数据写错地方
+      strict: true
+      datasource:
+        mysql:
+          driver-class-name: com.mysql.cj.jdbc.Driver
+          url: jdbc:mysql://localhost:3306/cs_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+          username: ${MYSQL_USER:root}
+          password: ${MYSQL_PASSWORD:123456}
+          hikari:
+            maximum-pool-size: 10
+            minimum-idle: 2
+        # 知识库独立库：文章表 + pgvector 向量表都在这
+        pg:
+          driver-class-name: org.postgresql.Driver
+          url: ${PG_URL:jdbc:postgresql://127.0.0.1:5432/cs_agent_kb}
+          username: ${PG_USER:postgres}
+          password: ${PG_PASSWORD:123456}
+          hikari:
+            maximum-pool-size: 6
+            minimum-idle: 1
+
+  # ---------------- JSON 序列化 ----------------
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: Asia/Shanghai
+
+  # ---------------- 异步（SSE 流式）超时 ----------------
+  mvc:
+    async:
+      request-timeout: 180000
+
+  # ---------------- 上传（头像） ----------------
+  # 头像上限定在 2MB，这里留点余量给 multipart 边界；
+  # 默认值只有 1MB，不改的话 1MB 以上的头像会被 Spring 直接拒掉
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+  # ---------------- Spring AI ----------------
+  ai:
+    dashscope:
+      api-key: ${AI_API_KEY:${QWEN_API_KEY:sk-please-set-your-key}}
+    chat:
+      memory:
+        repository:
+          jdbc:
+            # 记忆落库（表 SPRING_AI_CHAT_MEMORY）。
+            # 默认值是 embedded，只对内嵌库自动建表；MySQL 必须写 always，否则第一次对话就报表不存在。
+            initialize-schema: always
+            platform: mysql
+    openai:
+      # 换成你自己的 Key：DeepSeek 平台申请，或阿里云百炼 / 智谱等 OpenAI 兼容地址
+      # 优先级：AI_API_KEY > DEEPSEEK_API_KEY（本机环境变量）> 占位符
+      api-key: ${AI_API_KEY:${DEEPSEEK_API_KEY:sk-please-set-your-key}}
+      base-url: ${AI_BASE_URL:https://api.deepseek.com}
+      chat:
+        options:
+          model: ${AI_MODEL:deepseek-chat}
+          temperature: 0.3
+          # 让流式响应的最后一帧带上 usage，否则 token 统计只能拿到同步链路的
+          stream-usage: true
+      embedding:
+        enable: false
+
+# ---------------- MyBatis-Plus ----------------
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # 学习期打开 SQL 日志，能直观看到每个工具方法查了什么
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      table-underline: true
+
+# ---------------- 接口文档 ----------------
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: method
+
+# ---------------- 业务自定义配置 ----------------
+app:
+  web:
+    # 前端目录（相对 backend 工程）。挂载后 http://localhost:8080/ 直接打开工作台，
+    # 页面与接口同源，前端改完刷新即生效。目录不存在时自动跳过。
+    frontend-dir: ../frontend
+  # ---------------- 头像存储（阿里云 OSS） ----------------
+  # 四项填齐就走 OSS；缺任意一项自动降级到本地 uploads/avatar（返回 /uploads/... 直链），方便离线开发。
+  # 生产环境请用环境变量注入 AK/SK，不要把密钥写进仓库。
+  oss:
+    endpoint: ${OSS_ENDPOINT:oss-cn-beijing.aliyuncs.com}
+    access-key-id: ${OSS_ACCESS_KEY_ID:}
+    access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+    bucket: ${OSS_BUCKET:java-ai6666999}
+    # 对外访问域名（自有域名 / CDN），留空则用 https://{bucket}.{endpoint}
+    public-base-url: ${OSS_PUBLIC_BASE_URL:}
+  ai:
+    # ChatMemory 保留的历史消息条数（一轮问答算 2 条）
+    memory-window: 20
+    # SSE 单次请求最长等待时间（毫秒）
+    stream-timeout-ms: 180000
+    # 敏感词闸门
+    guard:
+      # 词库文件位置（一行一个词，支持 # 注释）。词表属于运营数据，不写在配置里。
+      # classpath: 打进 jar，改词要重新打包；生产建议改成 jar 外部文件，例如：
+      #   file:./config/sensitive-words.txt
+      # 文件不存在或为空时只告警，闸门自动失效，不影响服务启动。
+      sensitive-words-location: classpath:sensitive-words.txt
+    # 第 6 阶段作业 2：知识库检索方式
+    rag:
+      # vector：向量检索（启动时建索引）；keyword：原来的 LIKE 关键词匹配
+      mode: vector
+      # 每次检索返回几篇
+      top-k: 3
+      # 相似度阈值。实测 text-embedding-v4 下：真正相关 0.6~0.8、弱相关 0.4 左右、
+      # 无关 0.2 以下，取 0.35 既能剔掉无关，又不会漏掉「换个说法」的候选
+      similarity-threshold: 0.35
+      # 向量维度必须与 EmbeddingModel 一致（text-embedding-v4 取 1024）。
+      # 改维度后必须重建 knowledge_vector_store / product_vector_store 两张表，
+      # pgvector 的列类型是 vector(1024)，维度不符会直接写入失败
+      dimensions: 1024
+      # pgvector 表名：知识库与商品分表存，检索时不会串域
+      knowledge-table: knowledge_vector_store
+      product-table: product_vector_store
+    # 真实 embedding（OpenAI 兼容协议）。没配 Key 时自动退回本地哈希向量并告警
+    embedding:
+      # dashscope=阿里云百炼；local=强制走本地哈希（离线演示 / 单元测试）
+      provider: ${EMBEDDING_PROVIDER:dashscope}
+      base-url: ${EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      # 优先专用 Key，其次复用已有的 QWEN_API_KEY；都没有则降级
+      api-key: ${EMBEDDING_API_KEY:${QWEN_API_KEY:}}
+      model: ${EMBEDDING_MODEL:text-embedding-v4}
+      # 单次请求最多几条文本。百炼 text-embedding-v4 上限是 10 条/次，
+      # 商品上百条时必须分批，否则整批报错、索引一个都写不进去
+      batch-size: 8
+    # 智能导购（商品推荐智能体）
+    recommend:
+      # 默认返回几条推荐
+      default-top-k: 3
+      # 召回倍数：topK × 4，先多捞一些再按约束筛
+      recall-factor: 4
+      # 余弦分到 0~1 的线性映射区间。实测 text-embedding-v4：强相关 0.7+、弱相关 0.45、无关 0.25
+      score-floor: 0.30
+      score-ceil: 0.80
+      # 匹配度里语义分的权重，剩下的给预算/品类/硬要求
+      semantic-weight: 0.65
+      # 严格轮的匹配度门槛：低于它不进推荐列表（否则「咖啡机」 query 会把马克杯也推上来）
+      min-match: 0.45
+      # 放宽轮的门槛，略低一些
+      min-match-relaxed: 0.35
+      # 放宽预算时的上浮比例（30%，且至少 50 元）
+      relax-budget-ratio: 0.30
+    # 第 6 阶段作业 4：单个工具的执行超时
+    tool:
+      timeout-ms: 3000
+    # ---------------- 通用智能体：路由工作流 ----------------
+    # 一个入口（POST /api/agent/invoke）分发到不同处理模块。
+    # 规则 = 「特征 → 目标 Agent」，target 写各 Agent 的 descriptor.id：
+    #   product-advisor 商品推荐 / knowledge-qa 知识库问答 / sales-report 售货报表 / chat 通用对话
+    # 优先级：preferredAgent（调用方指定）> 规则得分 > default-agent > 第一个 supports() 为真的 Agent。
+    # 得分 = priority + 命中关键词数 × 5 + 正则命中 10；同分时 yml 里靠前的胜出。
+    # 停止某条规则用 enabled: false（保留配置便于回滚），运行时增删走 POST /api/agent/routes。
+    agent:
+      routing:
+        default-agent: chat
+        # 是否把 params / context 的值也拼进匹配文本。
+        # 开着才能支持「按页面路由」：订单页点「帮我看看这单」时传 context={page:orders} 即可命中订单类规则
+        match-params-and-context: true
+        rules:
+          - id: sales-report
+            name: 售货报表
+            target: sales-report
+            priority: 80
+            description: 问销量、销售额、卖得怎么样
+            keywords: [售货报表, 销售报表, 销售额, 营业额, 卖得怎么样, 卖了多少, 卖了几单, 业绩, 营收]
+            regex: "(销售|售货|营业)[额量]?\\s*(多少|统计|汇总)"
+          - id: product-advisor
+            name: 商品推荐
+            target: product-advisor
+            priority: 70
+            description: 客户描述需求要买什么
+            keywords: [推荐, 想买, 要买, 买个, 买台, 买一个, 有什么好, 选哪个, 挑一个, 预算, 送礼, 求推荐, 找一款]
+          - id: product-order
+            name: 商品购买
+            target: product-order
+            priority: 75
+            description: 明确的购买意图（要下单、拍下、买这个）
+            keywords: [下单, 拍下, 结账, 加入购物车, 买这个, 就要这个, 我要买, 直接买, 怎么买]
+            regex: "(确认|立即|马上|直接)\\s*(下单|购买|拍)"
+          - id: knowledge-qa
+            name: 知识库问答
+            target: knowledge-qa
+            priority: 60
+            description: 退换货、保修、发票、配送范围等政策问题
+            keywords: [退货, 换货, 退款政策, 保修, 质保, 发票, 开票, 运费, 包邮, 配送范围, 售后, 怎么退, 能不能退, 政策, 规定]
+          # 兜底规则：上面都没命中时交给通用对话。优先级最低，且必须放最后一条
+          - id: chat-fallback
+            name: 通用对话
+            target: chat
+            priority: 10
+            description: 兜底规则，只在其他规则都没命中时生效
+            keywords: [你好, 在吗, 谢谢, 咨询, 客服]
+    # 天气工具：地址先走规则表，没命中再走向量检索；天气本身调实时接口
+    weather:
+      # 实时天气接口（公开免费，返回 JSON）。换镜像只改这里，代码不用动。
+      base-url: http://t.weather.itboy.net
+      # 单次请求超时：要比 tool.timeout-ms 小，否则工具先被判定超时，
+      # 我们自己的「退回缓存」降级逻辑就没机会执行
+      timeout-ms: 2000
+      # 缓存时长（秒）。同一城市 10 分钟内不重复请求：
+      # 客户连问「今天能送吗 / 那明天呢」只打一次接口
+      cache-ttl-seconds: 600
+      # 语义兜底的相似度阈值。太低会把「南京」算成「北京」，太高则错别字救不回来。
+      # 哈希向量的分值偏低，0.18 是实测值；换真实 embedding 要提到 0.6 以上。
+      similarity-threshold: 0.18
+
+logging:
+  level:
+    root: info
+    com.example.csagent: debug
+    # 打开可以看到 Advisor 链、Prompt 组装过程，排查“AI 为什么没调工具”很有用
+    org.springframework.ai: info
+    # SimpleVectorStore 会为每条文档打一行 INFO，天气地址索引 142 条就把启动日志刷满
+    org.springframework.ai.vectorstore.SimpleVectorStore: warn

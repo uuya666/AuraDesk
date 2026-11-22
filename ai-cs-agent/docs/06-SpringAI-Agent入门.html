@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring AI Agent 入门 · 带搜索的阅读版</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+:root{
+  --bg:#ffffff; --bg-soft:#f7f8fa; --bg-code:#f8f9fb;
+  --text:#1f2328; --text-dim:#57606a; --text-mute:#8b949e;
+  --line:#e6e8eb; --line-soft:#eef0f3;
+  --accent:#2563eb; --accent-soft:#eff4ff;
+  --mark:#fff1a8; --mark-cur:#fbbf24;
+  --radius:10px;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", "Source Han Sans SC", sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Cascadia Mono", "Liberation Mono", Menlo, monospace;
+}
+html{ scroll-behavior:smooth; }
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:var(--sans); font-size:16px; line-height:1.78;
+  -webkit-font-smoothing:antialiased;
+}
+/* ---------- 顶栏 ---------- */
+.topbar{
+  position:fixed; top:0; left:0; right:0; height:60px; z-index:80;
+  display:flex; align-items:center; gap:14px; padding:0 18px;
+  background:rgba(255,255,255,.88); backdrop-filter:saturate(180%) blur(12px);
+  border-bottom:1px solid var(--line);
+}
+.brand{
+  display:flex; align-items:center; gap:9px; flex:0 0 auto;
+  font-weight:650; font-size:14.5px; letter-spacing:.2px; color:var(--text);
+  white-space:nowrap;
+}
+.brand .dot{
+  width:22px;height:22px;border-radius:6px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#3b82f6,#6366f1); color:#fff; font-size:12px; font-weight:700;
+}
+.searchwrap{ position:relative; flex:1 1 auto; max-width:560px; }
+.searchbox{
+  display:flex; align-items:center; gap:8px; height:38px; padding:0 8px 0 12px;
+  background:var(--bg-soft); border:1px solid var(--line); border-radius:9px;
+  transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.searchbox:focus-within{
+  background:#fff; border-color:#93b4f7; box-shadow:0 0 0 3px rgba(37,99,235,.10);
+}
+.searchbox svg{ flex:0 0 auto; color:var(--text-mute); }
+#q{
+  flex:1 1 auto; min-width:60px; border:0; outline:0; background:transparent;
+  font-family:var(--sans); font-size:14px; color:var(--text); padding:0;
+}
+#q::placeholder{ color:#9aa3ad; }
+.counter{
+  flex:0 0 auto; font-family:var(--mono); font-size:11.5px; color:var(--text-mute);
+  font-variant-numeric:tabular-nums; white-space:nowrap; padding:0 2px;
+}
+.counter.none{ color:#dc2626; }
+.navbtns{ display:flex; gap:2px; flex:0 0 auto; }
+.nb{
+  width:26px;height:26px;border:0;border-radius:6px;background:transparent;
+  color:var(--text-dim); cursor:pointer; display:grid;place-items:center; padding:0;
+}
+.nb:hover{ background:#e9edf3; color:var(--text); }
+.nb:disabled{ opacity:.35; cursor:default; background:transparent; }
+.kbd{
+  flex:0 0 auto; font-family:var(--mono); font-size:10.5px; color:var(--text-mute);
+  border:1px solid var(--line); border-bottom-width:2px; border-radius:5px;
+  padding:1px 5px; background:#fff; line-height:1.5;
+}
+.navtoggle{
+  display:none; flex:0 0 auto; width:34px;height:34px;border:1px solid var(--line);
+  background:#fff;border-radius:8px;cursor:pointer;color:var(--text-dim);
+  place-items:center;padding:0;
+}
+.progress{ position:fixed; top:60px; left:0; height:2px; width:0; z-index:81;
+  background:linear-gradient(90deg,#3b82f6,#8b5cf6); transition:width .08s linear; }
+
+/* ---------- 侧栏目录 ---------- */
+.sidebar{
+  position:fixed; top:60px; bottom:0; left:0; width:268px; z-index:70;
+  border-right:1px solid var(--line); background:var(--bg-soft);
+  overflow-y:auto; overscroll-behavior:contain; padding:18px 10px 40px;
+}
+.sidebar::-webkit-scrollbar{ width:8px; }
+.sidebar::-webkit-scrollbar-thumb{ background:#d8dee6; border-radius:8px; }
+.side-t{ font-size:11px; font-weight:700; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--text-mute); padding:0 10px 8px; }
+.toc a{
+  display:block; text-decoration:none; color:var(--text-dim); font-size:13.2px;
+  line-height:1.45; padding:6px 10px; border-radius:7px; border-left:2px solid transparent;
+  margin-bottom:1px; transition:background .12s,color .12s;
+}
+.toc a:hover{ background:#eceff4; color:var(--text); }
+.toc a.lv2{ font-weight:600; color:#2b333c; }
+.toc a.lv2:not(:first-child){ margin-top:6px; }
+.toc a.lv3{ padding-left:24px; font-size:12.6px; color:#6b7480; }
+.toc a.active{ background:var(--accent-soft); color:#1d4ed8; font-weight:600; border-left-color:var(--accent); }
+.toc a.hit{ background:#fff7d6; color:#92400e; }
+.toc a.hit.active{ background:var(--accent-soft); color:#1d4ed8; }
+.toc a.hit::after{ content:"·"; color:#d97706; font-weight:800; margin-left:6px; }
+
+/* ---------- 内容 ---------- */
+.main{ margin-left:268px; padding:60px 0 0; }
+.doc{ max-width:880px; margin:0 auto; padding:34px 40px 120px; }
+.doc h1{
+  font-size:30px; line-height:1.3; margin:6px 0 10px; letter-spacing:-.4px; font-weight:750;
+}
+.doc h1 + blockquote{ margin-top:14px; }
+.doc h2{
+  font-size:22px; margin:52px 0 14px; padding-top:14px; letter-spacing:-.2px; font-weight:720;
+  border-top:1px solid var(--line-soft); scroll-margin-top:80px;
+}
+.doc h3{ font-size:17.5px; margin:30px 0 10px; font-weight:680; scroll-margin-top:80px; color:#11161c; }
+.doc h4{ font-size:15px; margin:22px 0 6px; font-weight:680; color:#2b333c; scroll-margin-top:80px; }
+.doc h2:first-of-type{ border-top:0; padding-top:0; }
+.doc p{ margin:13px 0; }
+.doc a{ color:var(--accent); text-decoration:none; border-bottom:1px solid #c7d7fb; }
+.doc a:hover{ border-bottom-color:var(--accent); }
+.doc strong{ font-weight:680; color:#0d1117; }
+.doc em{ font-style:normal; background:linear-gradient(transparent 62%, #fde68a 62%); padding:0 1px; }
+.doc ul,.doc ol{ margin:13px 0; padding-left:24px; }
+.doc li{ margin:6px 0; }
+.doc li > ul,.doc li > ol{ margin:6px 0; }
+.doc hr{ border:0; border-top:1px solid var(--line); margin:38px 0; }
+.doc blockquote{
+  margin:16px 0; padding:2px 18px; border-left:3px solid #c7d2fe;
+  background:linear-gradient(90deg,#f8faff,rgba(248,250,255,0));
+  color:#39424d; border-radius:0 8px 8px 0;
+}
+.doc blockquote p{ margin:10px 0; }
+.doc blockquote strong{ color:#1e3a8a; }
+.doc code{
+  font-family:var(--mono); font-size:.875em; background:#f1f3f6; color:#be185d;
+  padding:2px 5px; border-radius:5px; border:1px solid #e8ebf0; white-space:nowrap;
+}
+.doc pre{
+  margin:16px 0; padding:16px 18px; background:var(--bg-code); border:1px solid var(--line);
+  border-radius:var(--radius); overflow-x:auto; line-height:1.65;
+}
+.doc pre code{
+  background:none; border:0; padding:0; color:#1f2328; font-size:13px; white-space:pre;
+  display:block;
+}
+.codeblock{ position:relative; }
+.copybtn{
+  position:absolute; top:8px; right:8px; font-family:var(--sans); font-size:11.5px;
+  color:var(--text-dim); background:#fff; border:1px solid var(--line); border-radius:6px;
+  padding:3px 8px; cursor:pointer; opacity:0; transition:opacity .15s,color .15s;
+}
+.codeblock:hover .copybtn{ opacity:1; }
+.copybtn:hover{ color:var(--accent); border-color:#b9cdf8; }
+.copybtn.done{ color:#15803d; border-color:#bbf7d0; background:#f0fdf4; }
+
+.doc table{
+  width:100%; border-collapse:separate; border-spacing:0; margin:18px 0; font-size:14px;
+  border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;
+}
+.doc thead th{
+  background:#f4f6f9; text-align:left; font-weight:680; color:#11161c; font-size:13.2px;
+  padding:9px 13px; border-bottom:1px solid var(--line); white-space:nowrap;
+}
+.doc tbody td{ padding:9px 13px; border-bottom:1px solid var(--line-soft); vertical-align:top; }
+.doc tbody tr:last-child td{ border-bottom:0; }
+.doc tbody tr:nth-child(even){ background:#fbfcfd; }
+.doc tbody tr:hover{ background:#f6f9ff; }
+.doc table code{ white-space:nowrap; }
+
+mark.hl{ background:var(--mark); color:inherit; border-radius:2px; padding:0; }
+mark.hl.cur{ background:var(--mark-cur); box-shadow:0 0 0 2px rgba(245,158,11,.45); }
+
+.totop{
+  position:fixed; right:24px; bottom:24px; width:40px;height:40px; border-radius:50%;
+  border:1px solid var(--line); background:#fff; color:var(--text-dim); cursor:pointer;
+  display:grid;place-items:center; box-shadow:0 4px 14px rgba(16,24,40,.08);
+  opacity:0; pointer-events:none; transition:opacity .2s; z-index:60;
+}
+.totop.show{ opacity:1; pointer-events:auto; }
+.totop:hover{ color:var(--accent); border-color:#b9cdf8; }
+
+@media (max-width: 1000px){
+  .navtoggle{ display:grid; }
+  .sidebar{ transform:translateX(-100%); transition:transform .22s ease; box-shadow:0 0 0 100vmax rgba(15,23,42,.28); }
+  .sidebar.open{ transform:translateX(0); }
+  .main{ margin-left:0; }
+  .doc{ padding:26px 20px 100px; }
+  .brand span.txt{ display:none; }
+  .kbd{ display:none; }
+}
+@media print{
+  .topbar,.sidebar,.totop,.progress,.copybtn{ display:none !important; }
+  .main{ margin:0; padding:0; } .doc{ max-width:none; padding:0; }
+  .doc pre,.doc table{ break-inside:avoid; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="navtoggle" id="navtoggle" title="目录" aria-label="目录">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4h12M2 8h12M2 12h12"/></svg>
+  </button>
+  <div class="brand"><span class="dot">06</span><span class="txt">Spring AI Agent 入门</span></div>
+
+  <div class="searchwrap">
+    <div class="searchbox">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.6"/><path d="M10.4 10.4 14 14"/></svg>
+      <input id="q" type="text" autocomplete="off" spellcheck="false"
+             placeholder="搜索文档内容：@Tool、记忆、流式、报错……" aria-label="搜索文档">
+      <span class="counter" id="counter"></span>
+      <div class="navbtns">
+        <button class="nb" id="prev" title="上一个 (Shift+Enter)" disabled>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 10l4-4 4 4"/></svg>
+        </button>
+        <button class="nb" id="next" title="下一个 (Enter)" disabled>
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6l4 4 4-4"/></svg>
+        </button>
+      </div>
+      <span class="kbd">Ctrl K</span>
+    </div>
+  </div>
+</div>
+<div class="progress" id="progress"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="side-t">目录 · 全文搜索</div>
+  <nav class="toc" id="toc"></nav>
+</aside>
+
+<main class="main">
+  <article class="doc" id="content">
+    <h1>06 · Spring AI Agent 入门（由易到难 6 个台阶 ＋ 6 个工程化改造）</h1>
+<blockquote>
+<p><strong>怎么读这份文档</strong><br>
+不要一口气读完。每个台阶只加一个新东西，读完就动手跑一遍，跑通了再看下一级。<br>
+每级都按同样的四段写：<strong>目标 → 最小代码 → 你会看到什么 → 常见坑</strong>。</p>
+<p><strong>版本说明</strong>：本文对应 <strong>Spring AI 1.1.x</strong>（Spring Boot 3.5.x），也就是你项目里用的版本。<br>
+⚠️ 官网首页现在默认显示 2.0.x，2.0 把工具循环改成了 <code>ToolCallingAdvisor</code> 驱动，类名和写法都变了。<br>
+看官网时记得点左上角的版本号切到 1.1，别照 2.0 的代码抄。</p>
+<p>本文代码都在 <code>cs-agent</code> 工程里编译验证过，不是手写猜测。</p>
+<p>🔍 <strong>想按关键词查</strong>：同目录有一份带搜索框的阅读版 <code>06-SpringAI-Agent入门.html</code>，双击用浏览器打开，按 <code>Ctrl + K</code> 直接搜。</p>
+</blockquote>
+<hr>
+<h2>第 0 层：先把「Agent」这个词拆开 ⭐</h2>
+<h3>官网其实没有「Agent 入门」这一章</h3>
+<p>我去翻了 docs.spring.io/spring-ai 的 1.1 文档，<strong>没有</strong> <code>agents.html</code> 这个页面（访问返回 404）。<br>
+官方的做法是把 Agent 拆成四个零件分别讲：<code>ChatClient</code>、<code>Tool Calling</code>、<code>Chat Memory</code>、<code>Advisor</code>。</p>
+<p>所以不用去找"Agent 章节"，把下面这张表的关系搞懂，Agent 就懂了：</p>
+<table>
+<thead>
+<tr>
+<th>零件</th>
+<th>干什么</th>
+<th>类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ChatClient</code></td>
+<td>发请求、拿回复</td>
+<td>你打电话的动作</td>
+</tr>
+<tr>
+<td><code>Prompt</code>（system + user）</td>
+<td>告诉模型它是谁、要做什么</td>
+<td>你说话的内容</td>
+</tr>
+<tr>
+<td>Tool（<code>@Tool</code> 方法）</td>
+<td>让模型能查数据、能做事</td>
+<td>给它一双手</td>
+</tr>
+<tr>
+<td>Chat Memory</td>
+<td>记住前面聊过什么</td>
+<td>它的记事本</td>
+</tr>
+<tr>
+<td>Advisor</td>
+<td>在请求前后插入逻辑的中间件</td>
+<td>电话录音、翻译</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一句话结论：Agent = 模型 + 工具 + 循环。</strong></p>
+<h3>最关键的一句话（官网原文）</h3>
+<blockquote>
+<p>"Even though we typically refer to <em>tool calling</em> as a model capability, it is actually up to the client application to provide the tool calling logic. The model can only request a tool call and provide the input arguments, whereas the application is responsible for executing the tool call from the input arguments and returning the result. <strong>The model never gets access to any of the APIs provided as tools</strong>, which is a critical security consideration."</p>
+</blockquote>
+<p>翻成人话：</p>
+<blockquote>
+<p>模型<strong>只能点菜，不能进厨房</strong>。<br>
+它只会说"我要调 <code>queryOrder</code>，参数是 <code>SO20261105001</code>"，<br>
+真正去查数据库的是<strong>你的 Java 代码</strong>。<br>
+模型永远碰不到你的 Service、你的数据库、你的文件系统。</p>
+</blockquote>
+<p>这句话想通了，很多疑惑会自己消失：为什么 AI 会编造订单号？因为它查不了，只能猜。你给它工具，它才能查。</p>
+<h3>一次 Agent 请求的完整过程（官网 Overview 的 6 步）</h3>
+<pre><code>① 你的代码：把「工具清单」一起发给模型
+   ┌────────────────────────────────────────┐
+   │ 工具: queryOrder(orderNo)              │
+   │ 工具: searchKnowledge(keyword)         │
+   └────────────────────────────────────────┘
+                    ↓
+② 模型思考：这问题我得查订单 → 返回「我要调 queryOrder，参数 SO20261105001」
+                    ↓
+③ 你的应用：按名字找到 queryOrder 方法，执行它
+                    ↓
+④ 你的应用：拿到结果（已发货，在杭州转运中心）
+                    ↓
+⑤ 把结果塞回对话，再发给模型
+                    ↓
+⑥ 模型：基于结果写成人话「您的咖啡机已到杭州转运中心，预计明天 18:00 前送达」
+</code></pre>
+<p>第 ② 到 ⑥ 会<strong>自动循环</strong>：一次提问可以让模型连着调好几个工具，直到它觉得够了才输出最终答案。<br>
+这个循环由 Spring AI 内部完成，你<strong>不用写 while 循环</strong>。</p>
+<hr>
+<h2>六个台阶总览</h2>
+<table>
+<thead>
+<tr>
+<th>台阶</th>
+<th>你会做到</th>
+<th>新概念</th>
+<th>难度</th>
+<th>对应你项目的 TODO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>让 AI 回一句话</td>
+<td><code>ChatClient</code> / <code>.call().content()</code></td>
+<td>⭐</td>
+<td>—</td>
+</tr>
+<tr>
+<td>2</td>
+<td>让它有身份、记得上一轮</td>
+<td>system prompt / Chat Memory</td>
+<td>⭐⭐</td>
+<td>TODO ① ②</td>
+</tr>
+<tr>
+<td>3</td>
+<td>让它能查你的数据库</td>
+<td><code>@Tool</code> / <code>.tools()</code></td>
+<td>⭐⭐⭐</td>
+<td>TODO ⑤ ⑥</td>
+</tr>
+<tr>
+<td>4</td>
+<td>让它自己连调多个工具</td>
+<td>工具执行循环</td>
+<td>⭐⭐⭐⭐</td>
+<td>TODO ⑦</td>
+</tr>
+<tr>
+<td>5</td>
+<td>让它输出能存库的对象</td>
+<td><code>.entity()</code> 结构化输出</td>
+<td>⭐⭐⭐⭐⭐</td>
+<td>TODO ④</td>
+</tr>
+<tr>
+<td>6</td>
+<td>流式输出 + 工程化</td>
+<td><code>.stream()</code> / <code>toolContext</code></td>
+<td>⭐⭐⭐⭐⭐</td>
+<td>TODO ③</td>
+</tr>
+</tbody>
+</table>
+<p>建议顺序：<strong>1 → 2 → 3 → 4 → 5 → 6</strong>。跳级会卡在"为什么它不调我的工具"上。</p>
+<blockquote>
+<p><strong>6 级之后还有一段路</strong>：让这套东西<strong>能交给用户用</strong>。<br>
+那是文末<a href="#sec-adv">「进阶篇」的 6 个工程化改造</a>——token 统计、新工具、向量检索、超时降级、停止生成、评测脚本。<br>
+先把 6 级走完再做，否则会卡在"连调用都没跑通，却在调向量维度"。</p>
+</blockquote>
+<hr>
+<h2>第 1 级 ⭐ 让它先会说话</h2>
+<h3>目标</h3>
+<p>跑通一次调用，理解 <code>.prompt().user().call().content()</code> 这四段分别在干嘛。</p>
+<h3>最小代码</h3>
+<pre><code class="language-java">import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+class HelloController {
+
+    private final ChatClient chatClient;
+
+    // ChatClient.Builder 由 Spring Boot 自动装配好，直接注入即可
+    HelloController(ChatClient.Builder builder) {
+        this.chatClient = builder.build();
+    }
+
+    @GetMapping(&quot;/hello&quot;)
+    String hello(@RequestParam String q) {
+        return chatClient.prompt()   // 开始组装一次请求
+                .user(q)             // 用户说的话
+                .call()              // 同步调用模型（阻塞等结果）
+                .content();          // 取出纯文本答案
+    }
+}
+</code></pre>
+<h3>这四段分别在干什么</h3>
+<table>
+<thead>
+<tr>
+<th>写法</th>
+<th>作用</th>
+<th>容易搞错的地方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chatClient.prompt()</code></td>
+<td>开启一个「请求构建器」</td>
+<td>它不返回 String，是一串链式调用</td>
+</tr>
+<tr>
+<td><code>.user(q)</code></td>
+<td>填用户消息</td>
+<td>还有 <code>.system(...)</code> 填系统消息</td>
+</tr>
+<tr>
+<td><code>.call()</code></td>
+<td><strong>真正发请求</strong>，阻塞等 AI 想完</td>
+<td>这行才会花钱、才会超时</td>
+</tr>
+<tr>
+<td><code>.content()</code></td>
+<td>从 <code>ChatResponse</code> 里取纯文本</td>
+<td>换成 <code>.chatResponse()</code> 能拿到 token 用量</td>
+</tr>
+</tbody>
+</table>
+<p>想看 token 花了多少：</p>
+<pre><code class="language-java">ChatResponse response = chatClient.prompt().user(q).call().chatResponse();
+System.out.println(response.getResult().getOutput().getText());
+System.out.println(response.getMetadata().getUsage());   // 提示词/输出 token 数
+</code></pre>
+<h3>你会看到什么</h3>
+<p>访问 <code>/hello?q=你好</code>，返回一段话。第一次成功的那一刻，其实已经跨过了最难的门槛——<strong>你已经会调大模型了</strong>。</p>
+<h3>常见坑</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>启动就报 <code>No qualifying bean of type ChatClient.Builder</code></td>
+<td>没引 <code>spring-ai-starter-model-openai</code>，或者 Key 没配</td>
+</tr>
+<tr>
+<td>401 / 403</td>
+<td>Key 无效、没开通该模型、余额为 0</td>
+</tr>
+<tr>
+<td>返回一大段 Markdown 夹杂废话</td>
+<td>正常。想要固定格式，看第 5 级</td>
+</tr>
+<tr>
+<td>每次请求 new 一个 ChatClient</td>
+<td>不必要。Builder 是 prototype bean，但 build 出来的实例可以复用</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>第 2 级 ⭐⭐ 给它一个身份，再给它一个记事本</h2>
+<h3>目标</h3>
+<ol>
+<li>用 <strong>system prompt</strong> 定人设和边界（比换模型更能提升效果）</li>
+<li>用 <strong>Chat Memory</strong> 让它记得上一轮说了什么</li>
+</ol>
+<h3>2.1 人设：system prompt</h3>
+<pre><code class="language-java">String answer = chatClient.prompt()
+        .system(&quot;&quot;&quot;
+                你是电商客服「小A」，说话简洁、专业。
+                你不知道订单信息，只能通过工具查询，禁止编造订单号、物流进度。
+                单条回答不超过 200 字，结尾用一个问题推进对话。
+                &quot;&quot;&quot;)
+        .user(q)
+        .call()
+        .content();
+</code></pre>
+<p>写在每次请求里太啰嗦，可以设成默认值（推荐）：</p>
+<pre><code class="language-java">ChatClient chatClient = ChatClient.builder(chatModel)
+        .defaultSystem(&quot;你是电商客服「小A」，禁止编造订单信息……&quot;)
+        .build();
+</code></pre>
+<p><strong>为什么这段比模型重要</strong>：system prompt 是模型的"岗位说明书"。写清四件事——<strong>你是谁、能做什么、不能做什么、怎么输出</strong>——效果立竿见影。你项目里的 <code>AiConfig.SYSTEM_PROMPT</code> 就是按这四点写的。</p>
+<h3>2.2 记事本：Chat Memory</h3>
+<p>模型本身是<strong>无状态</strong>的，你不把历史发过去，它就真的"失忆"。Spring AI 用两个东西解决：</p>
+<pre><code class="language-java">import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
+
+// ① 记忆仓库：只保留最近 N 条（一轮问答算 2 条）
+@Bean
+ChatMemory chatMemory() {
+    return MessageWindowChatMemory.builder()
+            .maxMessages(20)
+            .build();
+}
+
+// ② 把它挂成默认 Advisor，每次请求自动带上历史
+@Bean
+ChatClient chatClient(ChatClient.Builder builder, ChatMemory chatMemory) {
+    return builder
+            .defaultSystem(&quot;你是电商客服「小A」……&quot;)
+            .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
+            .build();
+}
+</code></pre>
+<p>调用时要告诉它<strong>这是哪个会话</strong>，否则所有人的聊天记录会混在一起：</p>
+<pre><code class="language-java">String answer = chatClient.prompt()
+        .user(q)
+        .advisors(a -&gt; a.param(ChatMemory.CONVERSATION_ID, conversationId))
+        .call()
+        .content();
+</code></pre>
+<h3>你会看到什么</h3>
+<pre><code>你：帮我查下订单 SO20261105001
+AI：您的智能咖啡机 Pro K3 已从杭州发出，目前在杭州转运中心。
+你：那大概什么时候到？
+AI：预计明天 18:00 前送达。（← 它记得你在问哪一单）
+</code></pre>
+<p>第二句能答对，就说明记忆生效了。这就是 Agent 和普通 CRUD 最直观的区别。</p>
+<h3>常见坑</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每轮都"失忆"</td>
+<td>没挂 Advisor，或每轮 <code>conversationId</code> 都新生成</td>
+</tr>
+<tr>
+<td>不同用户的对话串了</td>
+<td><code>CONVERSATION_ID</code> 没传，全落到同一个默认会话</td>
+</tr>
+<tr>
+<td>重启后历史没了</td>
+<td>默认记忆在内存里。本项目已换成 <code>JdbcChatMemoryRepository</code>（表 <code>SPRING_AI_CHAT_MEMORY</code>）；若仍失忆，检查 <code>AiConfig#chatMemory</code> 有没有注入 <code>ChatMemoryRepository</code></td>
+</tr>
+<tr>
+<td>聊久了它忘了开头</td>
+<td><code>maxMessages</code> 是滑动窗口，超出就丢——这是设计如此，不是 bug</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>💡 <strong>一个容易混的点</strong>：记忆有"两份"。<br>
+<code>ChatMemory</code> 是<strong>给模型看的</strong>（塞进 prompt 的上下文）；<br>
+你数据库里的 <code>chat_message</code> 表是<strong>给人看的</strong>（前端展示、审计）。<br>
+这俩要分别维护，删会话时两边都要清。</p>
+</blockquote>
+<hr>
+<h2>第 3 级 ⭐⭐⭐ 给它一双手：第一个工具</h2>
+<h3>目标</h3>
+<p>让模型能调用你写的方法，拿到它自己不知道的真实数据。</p>
+<h3>3.1 官网的最小例子（照着抄一遍）</h3>
+<pre><code class="language-java">import java.time.LocalDateTime;
+import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.context.i18n.LocaleContextHolder;
+
+class DateTimeTools {
+
+    @Tool(description = &quot;Get the current date and time in the user's timezone&quot;)
+    String getCurrentDateTime() {
+        return LocalDateTime.now().atZone(LocaleContextHolder.getTimeZone().toZoneId()).toString();
+    }
+}
+</code></pre>
+<p>用起来只是多一行 <code>.tools(...)</code>：</p>
+<pre><code class="language-java">String response = ChatClient.create(chatModel)
+        .prompt(&quot;What day is tomorrow?&quot;)
+        .tools(new DateTimeTools())
+        .call()
+        .content();
+</code></pre>
+<p><strong>这段代码值得反复体会</strong>：你把工具去掉再问一次，模型会说"我是 AI，无法获取实时信息"；加上工具，它就能答对。<br>
+——工具的价值，就是<strong>补上模型不知道的那部分</strong>。</p>
+<h3>3.2 两个关键注解</h3>
+<pre><code class="language-java">import org.springframework.ai.tool.annotation.Tool;
+import org.springframework.ai.tool.annotation.ToolParam;
+
+@Tool(description = &quot;查询订单详情，返回商品名、金额、订单状态、物流信息&quot;)
+public String queryOrder(
+        @ToolParam(description = &quot;订单号，格式如 SO20261105001&quot;) String orderNo) {
+    // 这里调你自己的 Service，随便怎么写
+    return orderService.getByOrderNo(orderNo).toString();
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>注解</th>
+<th>属性</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>@Tool</code></td>
+<td><code>name</code></td>
+<td>工具名，默认取方法名。同一次请求里必须唯一</td>
+</tr>
+<tr>
+<td></td>
+<td><code>description</code></td>
+<td><strong>最重要</strong>。模型靠它判断"什么时候该调这个工具"</td>
+</tr>
+<tr>
+<td></td>
+<td><code>returnDirect</code></td>
+<td>结果直接返回给用户，不再交给模型（见第 6 级）</td>
+</tr>
+<tr>
+<td><code>@ToolParam</code></td>
+<td><code>description</code></td>
+<td>参数含义，模型靠它填值</td>
+</tr>
+<tr>
+<td></td>
+<td><code>required</code></td>
+<td>默认 <code>true</code>；<code>false</code> 表示可选</td>
+</tr>
+</tbody>
+</table>
+<p>关于 <code>description</code>，官网有一句很重的话，我原样搬过来：</p>
+<blockquote>
+<p>"it's <strong>strongly recommended</strong> to provide a detailed description because that's paramount for the model to understand the tool's purpose and how to use it. <strong>Failing in providing a good description can lead to the model not using the tool when it should or using it incorrectly.</strong>"</p>
+<p>不写描述，等于让模型闭着眼睛猜这个工具是干嘛的——<br>
+结果就是<strong>该调的时候不调，不该调的时候乱调</strong>。</p>
+</blockquote>
+<p>参数描述也有个坑，官网专门提醒：</p>
+<blockquote>
+<p>如果某个参数标成了必填，但模型无法从对话里推断出值，它就会<strong>编造一个</strong>。<br>
+所以：确实可能没有的参数，务必写 <code>required = false</code>。</p>
+</blockquote>
+<h3>3.3 工具写多细才算够</h3>
+<p>同样是查订单，对比一下：</p>
+<pre><code class="language-java">// ❌ 太糊：模型不知道边界，也不知道能拿到什么
+@Tool(description = &quot;查询订单&quot;)
+String q(String no) { ... }
+
+// ✅ 够清楚：什么时候用、参数长什么样、返回什么、失败了怎么办
+@Tool(description = &quot;&quot;&quot;
+        按订单号查询订单详情，返回商品名称、实付金额、订单状态
+        （PAID 已付款 / SHIPPED 已发货 / DELIVERED 已送达 / COMPLETED 已完成 / REFUNDING 退款中）、
+        物流公司与运单号。
+        仅当用户提供了订单号时调用；用户没给订单号时，应先追问，不要调用。
+        查询不到时返回「未找到该订单」，不要编造。
+        &quot;&quot;&quot;)
+String queryOrder(@ToolParam(description = &quot;订单号，形如 SO20261105001&quot;) String orderNo) { ... }
+</code></pre>
+<h3>你会看到什么</h3>
+<p>日志里会出现模型对你的工具的调用（Spring AI 会打印 tool call 记录）。你项目右侧的"AI AI ACTIVITY 面板"就是把它可视化出来了：工具名、入参 JSON、返回、耗时。</p>
+<h3>常见坑</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型死活不调工具</td>
+<td>① <code>description</code> 太模糊；② 忘了 <code>.tools(...)</code>；③ 链式调用中途断了</td>
+</tr>
+<tr>
+<td>参数一直是 null</td>
+<td>参数没写 <code>@ToolParam</code> 描述，或模型不知道从哪取这个值</td>
+</tr>
+<tr>
+<td>方法没被扫描到</td>
+<td>工具类不是 Spring Bean（用 AOT/native 时必须加 <code>@Component</code>）</td>
+</tr>
+<tr>
+<td>返回 <code>void</code> 后模型说"操作失败了"</td>
+<td>没返回值它就没反馈。<strong>工具尽量返回一句人话</strong></td>
+</tr>
+<tr>
+<td>报 "two tools with the same name"</td>
+<td>同一个类里两个方法同名，用 <code>@Tool(name = "...")</code> 区分</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>🧩 <strong>动手练习</strong>：把 <code>queryOrder</code> 写成返回 <code>"未找到订单 " + orderNo</code> 的版本，然后故意问一个不存在的单号，<br>
+看模型是老实说"没查到"，还是编一个物流状态。这一步能让你真正体会"禁止编造"这条 prompt 在干什么。</p>
+</blockquote>
+<hr>
+<h2>第 4 级 ⭐⭐⭐⭐ 让它自己连调多个工具</h2>
+<h3>目标</h3>
+<p>理解工具循环：<strong>一次提问，模型可以连续调多个工具</strong>。</p>
+<h3>官网的例子</h3>
+<pre><code class="language-java">class DateTimeTools {
+
+    @Tool(description = &quot;Get the current date and time in the user's timezone&quot;)
+    String getCurrentDateTime() {
+        return LocalDateTime.now().atZone(LocaleContextHolder.getTimeZone().toZoneId()).toString();
+    }
+
+    @Tool(description = &quot;Set a user alarm for the given time, provided in ISO-8601 format&quot;)
+    void setAlarm(String time) {
+        LocalDateTime alarmTime = LocalDateTime.parse(time, DateTimeFormatter.ISO_DATE_TIME);
+        System.out.println(&quot;Alarm set for &quot; + alarmTime);
+    }
+}
+</code></pre>
+<p>问一句 <code>"Can you set an alarm 10 minutes from now?"</code>，模型会：</p>
+<pre><code>第 1 轮：调 getCurrentDateTime()  → 拿到 2026-11-16T20:30
+第 2 轮：自己算出 +10 分钟 = 20:40，调 setAlarm(&quot;2026-11-16T20:40&quot;)
+第 3 轮：没有工具可调了 → 输出「已为您设置 20:40 的闹钟」
+</code></pre>
+<p><strong>你只写了一句 <code>.call()</code>，循环是 Spring AI 自动跑的。</strong></p>
+<h3>它是怎么跑起来的（1.1 版）</h3>
+<pre><code>ChatClient.prompt().tools(...).call()
+        ↓
+ChatModel 把「消息 + 工具定义」发给模型
+        ↓
+模型返回 tool_calls（可能 0 个、1 个、多个）
+        ↓
+   ┌── 有 tool_calls ─────────────────────┐
+   │  ToolCallingManager 按名字找到工具     │
+   │  执行 → 结果写回对话历史               │
+   │  带着历史再发一次 ←──────────────────┐│
+   └──────────────────┬───────────────────┘│
+                      └────────────────────┘
+        ↓
+  没有 tool_calls 了 → 返回最终答案
+</code></pre>
+<p>1.1 里负责调度的是 <strong><code>ToolCallingManager</code></strong>（<code>ChatModel</code> 内部调用它）。<br>
+2.0 改成了 <code>ToolCallingAdvisor</code>，名字变了但思路一样。这就是我前面提醒你别照 2.0 抄的原因。</p>
+<h3>怎么确认循环真的发生了</h3>
+<p>打开你项目的日志（<code>logging.level.org.springframework.ai: debug</code>），或者看前端"AI AI ACTIVITY 面板"，<br>
+你会看到<strong>同一轮提问下有两条以上工具轨迹</strong>，这就是多步推理的证据。</p>
+<h3>常见坑</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同一个工具被反复调用好几遍</td>
+<td><code>description</code> 没写清"查到就直接回答，不要重复查询"</td>
+</tr>
+<tr>
+<td>想让它调 3 个工具，只调了 1 个</td>
+<td>工具太多、描述太像，模型分不清。<strong>工具描述要能互相区分</strong></td>
+</tr>
+<tr>
+<td>循环停不下来 / 响应很慢</td>
+<td>每一步都是一次完整模型调用，工具越多轮次越多，<strong>注意成本</strong></td>
+</tr>
+<tr>
+<td>工具返回了超长 JSON</td>
+<td>模型的上下文被撑爆。<strong>返回前截断/摘要</strong>，只给模型需要看的字段</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>⚠️ 第 4 级是分水岭。到这里你会发现：<br>
+<strong>Agent 的难度不在于"调模型"，而在于"设计工具"</strong>——工具粒度太粗，模型不会用；太细，它要调十次。</p>
+</blockquote>
+<hr>
+<h2>第 5 级 ⭐⭐⭐⭐⭐ 让 AI 输出能存进数据库的对象</h2>
+<h3>目标</h3>
+<p>不要一段自然语言，要一个<strong>能直接 <code>.save()</code> 的 Java 对象</strong>。</p>
+<h3>代码</h3>
+<pre><code class="language-java">import com.fasterxml.jackson.annotation.JsonPropertyDescription;
+
+// 用 record 定义你要的结构
+public record TicketAnalysis(
+        @JsonPropertyDescription(&quot;工单分类，只能是 ORDER / LOGISTICS / REFUND / PRODUCT / OTHER 之一&quot;)
+        String category,
+
+        @JsonPropertyDescription(&quot;优先级，只能是 LOW / MEDIUM / HIGH / URGENT 之一&quot;)
+        String priority,
+
+        @JsonPropertyDescription(&quot;一句话摘要，不超过 50 字&quot;)
+        String summary,
+
+        @JsonPropertyDescription(&quot;是否需要转人工，退款纠纷、质量问题为 true&quot;)
+        boolean needHuman
+) {}
+</code></pre>
+<p>调用时把 <code>.content()</code> 换成 <code>.entity(...)</code>：</p>
+<pre><code class="language-java">TicketAnalysis analysis = chatClient.prompt()
+        .system(&quot;你是电商客服工单分析助手，只输出 JSON，不要任何解释文字。&quot;)
+        .user(&quot;客户说：退款五天了还没到账，订单 SO20261108004&quot;)
+        .call()
+        .entity(TicketAnalysis.class);
+
+// 拿到的是强类型对象，可以直接落库
+ticket.setCategory(analysis.category());
+ticket.setPriority(analysis.priority());
+</code></pre>
+<p><code>@JsonPropertyDescription</code> 会被转成 JSON Schema 里的字段说明，<strong>模型靠它知道这个字段该填什么</strong>——<br>
+不写就等于让模型猜，猜出来的枚举值大概率对不上你的字典表。</p>
+<h3>你会看到什么</h3>
+<p>第一次跑通时建议打印出来看看：</p>
+<pre><code class="language-java">System.out.println(analysis);
+// TicketAnalysis[category=REFUND, priority=HIGH, summary=退款五天未到账，客户催促, needHuman=true]
+</code></pre>
+<h3>常见坑</h3>
+<table>
+<thead>
+<tr>
+<th>现象</th>
+<th>原因 / 解法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>报解析错误</td>
+<td>模型多输出了解释文字。system prompt 里强调"只输出 JSON"</td>
+</tr>
+<tr>
+<td>枚举值对不上（比如返回 "退款"）</td>
+<td>字段描述里把可选值<strong>逐个列出来</strong></td>
+</tr>
+<tr>
+<td>某个字段总是 null</td>
+<td>描述没写清楚；或模型认为它不重要，加"必须填写"</td>
+</tr>
+<tr>
+<td>字段以后会加</td>
+<td>在 record 上加 <code>@JsonIgnoreProperties(ignoreUnknown = true)</code> 兜底</td>
+</tr>
+<tr>
+<td>想一次分析多条</td>
+<td>换成 <code>entity(new ParameterizedTypeReference&lt;List&lt;TicketAnalysis&gt;&gt;() {})</code></td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>💡 <strong>为什么这一级最实用</strong>：自然语言给人看，结构化数据给系统用。<br>
+一旦 AI 能稳定产出对象，你就能做"AI 自动填工单""AI 自动打标""AI 自动分流"这类真正的业务功能。</p>
+</blockquote>
+<hr>
+<h2>第 6 级 ⭐⭐⭐⭐⭐ 流式输出与工程化</h2>
+<h3>6.1 打字机效果：<code>.call()</code> → <code>.stream()</code></h3>
+<p>只改一个词，返回值类型从 <code>String</code> 变成 <code>Flux&lt;String&gt;</code>：</p>
+<pre><code class="language-java">import reactor.core.publisher.Flux;
+
+Flux&lt;String&gt; flux = chatClient.prompt()
+        .user(q)
+        .stream()
+        .content();          // 注意：不是 content() 返回 String，而是流
+
+// 每来一小段就推给前端
+flux.subscribe(
+        chunk -&gt; sse.send(chunk),                    // 每来一个字
+        error -&gt; sse.send(&quot;出错了：&quot; + error.getMessage()),  // 失败
+        () -&gt; sse.complete()                          // 全部结束
+);
+</code></pre>
+<p>订阅的三段式（正常片段 / 异常 / 完成）是这一级真正的收获。<br>
+<strong>工具循环在流式模式下同样有效</strong>，不用你额外处理。</p>
+<h3>6.1.1 插一段：<code>Flux</code> 到底是个什么东西</h3>
+<p>上面那个 <code>Flux&lt;String&gt;</code> 大概是这一级唯一让人发懵的地方，单独说清楚。</p>
+<p>先记住一句话：</p>
+<blockquote>
+<p><strong><code>Flux&lt;T&gt;</code> = 一条能产出 0 到 N 个 <code>T</code> 的异步数据流。</strong></p>
+</blockquote>
+<p>它不是 Spring AI 发明的东西，是 <strong>Reactor</strong>（Spring 的响应式基础库，WebFlux 就建在它上面）里的核心类型。<br>
+你可以把它想成<strong>一根水管</strong>：水不是一次性倒给你，而是<strong>来一点、推一点</strong>，最后"哗"一下关上。</p>
+<pre><code>        ┌──────────── Flux&lt;String&gt; ─────────────┐
+ 订阅 →   &quot;您&quot;    &quot;的&quot;    &quot;订&quot;    &quot;单&quot;   ...      → onComplete（结束）
+           ↑       ↑       ↑       ↑
+         onNext  onNext  onNext  onNext        ← 每冒出一个字，回调一次
+</code></pre>
+<h4>三个必须知道的概念</h4>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>含义</th>
+<th>对你写代码的影响</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>惰性（冷流）</strong></td>
+<td>不 <code>subscribe()</code> 就<strong>什么都不发生</strong>，连 HTTP 请求都不会发出去</td>
+<td>忘了订阅 → 程序静默无输出。这是头号坑</td>
+</tr>
+<tr>
+<td><strong>三种信号</strong></td>
+<td><code>onNext</code>（来一个）/ <code>onError</code>（炸了）/ <code>onComplete</code>（结束了）</td>
+<td>正好就是 <code>subscribe(消费, 出错, 完成)</code> 那三个 lambda</td>
+</tr>
+<tr>
+<td><strong>背压 backpressure</strong></td>
+<td>下游说"我只要 10 个"，上游不会硬塞 100 个</td>
+<td>消费者慢的时候数据不会在内存里堆爆，<code>List</code> 做不到这件事</td>
+</tr>
+</tbody>
+</table>
+<h4>和 <code>List</code>、<code>Stream</code> 的区别（这张表看懂了就不会混）</h4>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>数据什么时候到</th>
+<th>谁在驱动</th>
+<th>典型用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>List&lt;String&gt;</code></td>
+<td><strong>已经</strong>全到齐了才交给你</td>
+<td>你</td>
+<td>一次性拿全量结果</td>
+</tr>
+<tr>
+<td><code>Stream&lt;String&gt;</code></td>
+<td>同步、你拉一下它给一个</td>
+<td>你（<code>next()</code> 循环）</td>
+<td>内存里遍历集合</td>
+</tr>
+<tr>
+<td><code>Flux&lt;String&gt;</code></td>
+<td><strong>还没到</strong>，到了就主动推给你</td>
+<td>数据源（推送）</td>
+<td>网络流、SSE、模型逐字输出</td>
+</tr>
+</tbody>
+</table>
+<p>关键差别在最后一行：模型是<strong>一个 token 一个 token 吐出来的</strong>，<code>Flux</code> 把每个小片段当成流里的一个元素，<br>
+所以前端才能一个字一个字往上冒——<strong>打字机效果不是前端做的动画，是后端真的一个一个推过来的</strong>。</p>
+<h4>顺便认识它的兄弟 <code>Mono</code></h4>
+<p>Reactor 只有两个类型，记住这两个就不晕了：</p>
+<ul>
+<li><strong><code>Mono&lt;T&gt;</code></strong>：0 或 1 个元素 —— 一次性的结果（"查一个订单"）</li>
+<li><strong><code>Flux&lt;T&gt;</code></strong>：0 到 N 个元素 —— 一串结果（"逐字输出一段话"）</li>
+</ul>
+<p>关系很好记：<strong><code>Flux</code> 是可能有很多个的 <code>Mono</code>，<code>Mono</code> 是最多一个的 <code>Flux</code></strong>。</p>
+<h4>几个马上会用到的写法</h4>
+<pre><code class="language-java">// ① 把流拼回完整字符串（内部等所有片段到齐）
+String full = chatClient.prompt().user(q).stream().content()
+        .collectList()                      // Flux&lt;String&gt; → Mono&lt;List&lt;String&gt;&gt;
+        .map(list -&gt; String.join(&quot;&quot;, list))
+        .block();                           // 阻塞等结果，只建议在测试/命令行里用
+
+// ② 边收边加工，返回类型还是 Flux，流不断
+Flux&lt;String&gt; flux = chatClient.prompt().user(q).stream().content()
+        .filter(s -&gt; !s.isBlank())          // 丢掉空片段
+        .doOnNext(s -&gt; log.debug(&quot;片段: {}&quot;, s));   // 顺手打日志
+
+// ③ WebFlux 控制器里直接返回，框架自动订阅并写成 SSE
+@GetMapping(value = &quot;/chat&quot;, produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+Flux&lt;String&gt; chat(@RequestParam String q) {
+    return chatClient.prompt().user(q).stream().content();
+}
+</code></pre>
+<blockquote>
+<p>⚠️ <strong>两个最容易踩的坑</strong><br>
+1. <strong>不订阅 = 不执行</strong>。<code>Flux</code> 只是一份"说明书"，<code>subscribe()</code> 才是"按下开关"。在传统 Spring MVC 里返回 <code>Flux</code>，务必带上 <code>produces = text/event-stream</code>（或者干脆上 WebFlux），否则请求可能压根发不出去。<br>
+2. <strong>别在流里 <code>block()</code></strong>。一旦阻塞，整条链就退化成同步，打字机效果直接消失。<code>block()</code> 只留给单元测试。</p>
+</blockquote>
+<h3>6.2 给工具传"模型看不见"的信息：<code>ToolContext</code></h3>
+<p>有时候工具需要 <code>traceId</code>、<code>tenantId</code>、<code>userId</code> 这类东西，但<strong>绝对不能让模型看见、也不能让模型填</strong>。</p>
+<p>用 <code>ToolContext</code>：</p>
+<pre><code class="language-java">// 调用侧：透传，模型完全无感
+chatClient.prompt()
+        .user(q)
+        .tools(new TicketTools())
+        .toolContext(Map.of(&quot;traceId&quot;, traceId, &quot;conversationId&quot;, conversationId))
+        .call()
+        .content();
+
+// 工具侧：直接取，不用 @ToolParam
+@Tool(description = &quot;为客户创建人工工单&quot;)
+public String createTicket(
+        @ToolParam(description = &quot;工单标题，不超过 30 字&quot;) String title,
+        ToolContext toolContext) {
+
+    String traceId = String.valueOf(toolContext.getContext().get(&quot;traceId&quot;));
+    traceStore.record(traceId, &quot;createTicket&quot;, title);
+    // ...
+}
+</code></pre>
+<blockquote>
+<p>这是你项目 <code>TicketTools</code> 里正在用的写法。为什么不用 <code>@ToolParam</code>？<br>
+因为一旦写成参数，<strong>模型就会试图自己编一个 traceId 填进来</strong>，你的链路追踪就彻底乱了。</p>
+</blockquote>
+<h3>6.3 <code>returnDirect</code>：结果不再经过模型</h3>
+<pre><code class="language-java">@Tool(description = &quot;生成订单的 PDF 发票下载链接&quot;, returnDirect = true)
+String buildInvoice(String orderNo) { ... }
+</code></pre>
+<p>默认工具结果会回传给模型，让模型组织语言。但有些结果是<strong>确定的、不需要模型再加工</strong>的（比如一个下载链接），<br>
+交回模型反而可能被改写错。这时用 <code>returnDirect = true</code> 直接返回给调用方。</p>
+<p>⚠️ 一轮里调了多个工具时，只有<strong>全部</strong>都标了 <code>returnDirect</code> 才生效，否则仍然回传给模型。</p>
+<h3>6.4 方法型工具的硬限制（容易踩）</h3>
+<p><code>@Tool</code> 标注的方法，参数和返回值<strong>不支持</strong>下面这些类型：</p>
+<table>
+<thead>
+<tr>
+<th>不支持</th>
+<th>改用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Optional&lt;T&gt;</code></td>
+<td><code>@Nullable</code> 或 <code>@ToolParam(required = false)</code></td>
+</tr>
+<tr>
+<td><code>CompletableFuture</code> / <code>Future</code></td>
+<td>同步阻塞写法</td>
+</tr>
+<tr>
+<td><code>Mono</code> / <code>Flux</code> / <code>Flow</code></td>
+<td>同步阻塞写法</td>
+</tr>
+<tr>
+<td><code>Function</code> / <code>Supplier</code> / <code>Consumer</code></td>
+<td>换成普通参数</td>
+</tr>
+</tbody>
+</table>
+<p>这条一定要记住：<strong>工具方法就是同步方法</strong>，里面该查库查库、该调接口调接口。异步的活儿在里面 <code>.join()</code> 掉。</p>
+<h3>6.5 工具别一次塞太多</h3>
+<p>工具数量会直接影响准确率。10 个工具以内比较稳；超过 20 个，模型开始选错。</p>
+<p>实用的做法：<br>
+- <strong>按场景分组</strong>：客服用一套、运营用一套，别全塞给一个 ChatClient<br>
+- <strong><code>defaultTools</code> 只放通用工具</strong>，危险/破坏性的（删数据、退款）用 <code>.tools()</code> 每次显式加<br>
+- 工具描述里写清<strong>互斥关系</strong>："查物流用 trackLogistics，不要用 queryOrder"</p>
+<hr>
+<h2 id="sec-adv">进阶篇 ⭐⭐⭐⭐⭐ 6 个工程化改造：从「能跑」到「敢上线」</h2>
+<p>前 6 级解决的是<strong>「怎么让它工作」</strong>，这一篇解决<strong>「怎么让它不出事」</strong>。<br>
+一个能跑通的 Demo 和一个敢给客户用的系统，中间差的往往就是下面这六件事。</p>
+<blockquote>
+<p><strong>它们其实是同一类问题的六个面</strong><br>
+模型不知道你的数据 → <em>向量检索</em>；模型不该猜用户身份 → <em>工具 + ToolContext</em>；<br>
+你的数据库会慢会挂 → <em>超时降级</em>；你的账单会爆 → <em>token 统计</em>；<br>
+你不知道它答得好不好 → <em>评测脚本</em>；用户不想等了 → <em>停止生成</em>。</p>
+</blockquote>
+<p>六个改造互相独立，可以单独做。下面的顺序是按<strong>「见效快 + 依赖少」</strong>排的，不是按作业编号：</p>
+<table>
+<thead>
+<tr>
+<th>顺序</th>
+<th>改造</th>
+<th>一句话</th>
+<th>难度</th>
+<th>对应 docs/04</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>记录 token 消耗</td>
+<td>先把账算清，才好谈优化</td>
+<td>⭐⭐</td>
+<td>作业 ⑤</td>
+</tr>
+<tr>
+<td>2</td>
+<td>加「查我的所有订单」工具</td>
+<td>客户身份从上下文来，不问模型</td>
+<td>⭐⭐</td>
+<td>作业 ③</td>
+</tr>
+<tr>
+<td>3</td>
+<td>知识库换向量检索</td>
+<td>从「字面像」升级到「意思像」</td>
+<td>⭐⭐⭐</td>
+<td>作业 ②</td>
+</tr>
+<tr>
+<td>4</td>
+<td>工具超时与重试</td>
+<td>换一个 Bean，所有工具一起受管</td>
+<td>⭐⭐⭐⭐</td>
+<td>作业 ④</td>
+</tr>
+<tr>
+<td>5</td>
+<td>流式「停止生成」</td>
+<td>让 <code>Disposable</code> 能被 traceId 找回来</td>
+<td>⭐⭐⭐⭐</td>
+<td>作业 ⑦</td>
+</tr>
+<tr>
+<td>6</td>
+<td>回复质量评测脚本</td>
+<td>改完敢说「没变差」，而不是「感觉还行」</td>
+<td>⭐⭐</td>
+<td>作业 ⑥</td>
+</tr>
+</tbody>
+</table>
+<p>下面每个改造都按同一个节奏写：<strong>为什么要做 → 关键代码 → 怎么验证 → 坑在哪</strong>。<br>
+代码全部来自 <code>cs-agent</code> 工程，已经编译并实测过，不是示意。</p>
+
+<h3>7.1 记录 token 消耗：先让成本可见</h3>
+<h4>为什么要做</h4>
+<p>token 就是钱。没有这个数字，你回答不了三个最基本的问题：<strong>一次对话多少钱？</strong> <strong>贵在哪一轮？</strong> <strong>上线一个月要准备多少预算？</strong></p>
+<p>而且它是排查问题的第一条线索：一个本该两轮答完的问题，如果 <code>completionTokens</code> 特别高，往往是模型在绕圈子；<code>promptTokens</code> 一轮比一轮大，往往是记忆窗口塞太满或工具描述太长。</p>
+<h4>关键代码：只换个取法</h4>
+<pre><code class="language-java">// 改之前：只要有文本
+String answer = chatClient.prompt().user(q).call().content();
+
+// 改之后：要整个响应，文本和用量都在里面
+ChatResponse response = chatClient.prompt().user(q).call().chatResponse();
+String answer = response.getResult().getOutput().getText();
+Usage usage = response.getMetadata().getUsage();      // 可能为 null，一定要判
+</code></pre>
+<blockquote>
+<p>⚠️ <code>.content()</code> 和 <code>.chatResponse()</code> 是<strong>同一个位置的两个取法</strong>，不是两次调用。<br>
+写成 <code>.call().chatResponse()</code> 之后就别再补一句 <code>.call().content()</code>——那是真的又请求了一次模型，钱翻倍。</p>
+</blockquote>
+<p>流式要麻烦一点，因为用量<strong>只在最后一帧出现</strong>，而且那一帧没有文本：</p>
+<pre><code class="language-java">// 流式也换成 chatResponse()，得到 Flux&lt;ChatResponse&gt;
+Flux&lt;ChatResponse&gt; flux = chatClient.prompt().user(q).stream().chatResponse();
+
+flux.subscribe(
+        response -&gt; {
+            String text = textOf(response);                  // 空帧 / usage 帧返回 null
+            if (text != null) sse.send(&quot;delta&quot;, text);       // 有字才推给前端
+            TokenUsageVO usage = TokenUsageVO.from(response.getMetadata().getUsage());
+            if (usage != null) usageRef.set(usage);          // 后到的覆盖先到的
+        },
+        error -&gt; sse.send(&quot;error&quot;, error.getMessage()),
+        () -&gt; sse.send(&quot;done&quot;, result(usageRef.get()))
+);
+</code></pre>
+<p>还要在配置里打开开关，否则流式那一帧永远不带 usage：</p>
+<pre><code class="language-yaml">spring:
+  ai:
+    openai:
+      chat:
+        options:
+          stream-usage: true      # 默认 false，流式就拿不到 token 数
+</code></pre>
+<p>最后把三个数字收敛成一个 VO，<strong>全 0 就返回 null</strong>（部分兼容 OpenAI 协议的网关会用 0 占位）：</p>
+<pre><code class="language-java">public record TokenUsageVO(int promptTokens, int completionTokens, int totalTokens) {
+    public static TokenUsageVO from(Usage usage) {
+        if (usage == null) return null;
+        int p = usage.getPromptTokens()     == null ? 0 : usage.getPromptTokens();
+        int c = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens();
+        int t = usage.getTotalTokens()      == null ? p + c : usage.getTotalTokens();
+        return t &lt;= 0 ? null : new TokenUsageVO(p, c, t);   // 全 0 当没有
+    }
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>含义</th>
+<th>什么情况下会变大</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>promptTokens</code></td>
+<td>输入：system + 历史消息 + 工具描述 + 本轮问题</td>
+<td>记忆窗口调大、工具变多、提问带了长文档</td>
+</tr>
+<tr>
+<td><code>completionTokens</code></td>
+<td>输出：模型的回答</td>
+<td>要求「详细说明」、模型绕圈子</td>
+</tr>
+<tr>
+<td><code>totalTokens</code></td>
+<td>合计，就是计费口径</td>
+<td>上面两者之和</td>
+</tr>
+</tbody>
+</table>
+<h4>怎么验证</h4>
+<pre><code class="language-sql">SELECT role, LEFT(content, 16), prompt_tokens, completion_tokens, total_tokens
+FROM chat_message ORDER BY id DESC LIMIT 4;
+</code></pre>
+<p><code>role = assistant</code> 的行应该三个数字都有值，<code>user</code> 的行是 <code>NULL</code>。<br>
+再对着接口返回看：同步响应和流式 <code>done</code> 事件的 <code>usage</code> 字段应该是同一组数。</p>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>usage 帧没有文本</strong>。不判空就会 NPE，或者往前端推一个空 <code>delta</code>，前端可能因此多渲染一个空行。</li>
+<li><strong>别拿 0 当「没花 token」</strong>。0 通常意味着「模型没返回」，拿去做成本曲线会把平均值拉低。</li>
+<li><strong>第二轮通常比第一轮贵</strong>。因为历史消息也要重新发一遍——这就是"记忆不是免费的"。</li>
+</ul>
+
+<h3>7.2 加一个「查我的所有订单」工具：身份不进模型参数</h3>
+<h4>为什么要做</h4>
+<p>客户说「我名下有哪些订单」，他不会背订单号。这时候只有 <code>queryOrder(String orderNo)</code> 是不够的，模型只能反问你单号，体验立刻掉档。</p>
+<p>于是要加一个不需要单号的工具。而它的<strong>真正难点不在查询，在「当前客户是谁」这个参数从哪来</strong>。</p>
+<h4>关键代码：客户 ID 走 ToolContext</h4>
+<pre><code class="language-java">// ① 调用侧：把「当前客户」塞进上下文，模型完全看不见
+chatClient.prompt()
+        .user(q)
+        .toolContext(Map.of(
+                &quot;traceId&quot;, traceId,
+                &quot;conversationId&quot;, conversationId,
+                &quot;customerId&quot;, String.valueOf(customer.getId())))
+        .call()
+        .chatResponse();
+
+// ② 工具侧：方法签名里没有 customerId，只有 ToolContext
+@Tool(description = &quot;查询【当前客户】名下的全部订单。客户身份由系统自动带入，不需要订单号，也不需要任何参数&quot;)
+public String queryMyOrders(ToolContext toolContext) {
+    String customerId = String.valueOf(toolContext.getContext().get(&quot;customerId&quot;));
+    List&lt;OrderInfo&gt; orders = orderService.listByCustomerId(Long.valueOf(customerId));
+    // ... 拼成「订单号｜商品｜状态｜金额」的列表返回
+}
+</code></pre>
+<blockquote>
+<p><strong>为什么不把 customerId 写成 <code>@ToolParam</code></strong><br>
+模型没有「你是谁」的概念。一旦写成参数，它只能从对话里抄一个数字，或者干脆<strong>编一个</strong>。<br>
+抄错不是 bug，是<strong>事故</strong>——把别人的订单展示给了这个客户。<br>
+所以规则很硬：<strong>凡是「谁在问」这类身份信息，只能走 ToolContext，绝不进工具参数。</strong></p>
+</blockquote>
+<p>工具描述里<strong>一定要写「不需要任何参数」</strong>。不写的话，模型很可能仍然先反问一句「请提供您的订单号」——它看过太多带单号的工具了。</p>
+<h4>怎么验证</h4>
+<p>问一句「我名下有哪些订单？」：<br>
+- 期望：直接列出 2~3 条，<strong>不追问单号</strong>；<br>
+- 右侧AI ACTIVITY 面板出现 <code>queryMyOrders</code> 轨迹；<br>
+- <code>args</code> 是 <code>{}</code>（没有参数），说明身份确实是从上下文来的。</p>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>列表要截断</strong>。默认只返回 10 条，否则一个老客户有 200 单时，prompt 直接被撑爆，还可能超出上下文上限报错。</li>
+<li><strong>返回给模型的是「文本」，不是对象</strong>。工具方法返回值会被序列化进对话，字段名越短越省 token，但必须让人和模型都能读懂。</li>
+<li><strong>权限也在这一层做</strong>。既然身份来自上下文，那 <code>listByCustomerId</code> 天然只能查到自己——这比在 prompt 里写「不要泄露别人订单」可靠一万倍。</li>
+</ul>
+
+<h3>7.3 知识库换向量检索：从「字面像」到「意思像」</h3>
+<h4>为什么要做</h4>
+<p>原来的 <code>search(keyword)</code> 是「任一 token 命中就返回」。问「退货运费谁承担」，它会把正文里出现「运费」两个字的《发票开具规则》《会员权益说明》一起捞回来——答案没被带偏，但上下文里塞了三篇无关文章，模型很容易被带跑。</p>
+<p>向量检索解决的是<strong>「意思相近但字面不同」</strong>：问「退钱多久到账」，也能命中讲「退款到账时间」的那篇。</p>
+<h4>先记住两个概念</h4>
+<table>
+<thead>
+<tr>
+<th>概念</th>
+<th>干什么</th>
+<th>类比</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EmbeddingModel</code></td>
+<td>把一段文字压成一串数字（向量）</td>
+<td>给每句话算一个「语义坐标」</td>
+</tr>
+<tr>
+<td><code>VectorStore</code></td>
+<td>存这些坐标，并支持「给我最像的 K 条」</td>
+<td>一个按「意思」排序的索引</td>
+</tr>
+</tbody>
+</table>
+<p>整个链路就四步，<strong>没有魔法</strong>：</p>
+<pre><code>建索引（启动时一次）
+  knowledge_article(enabled=1) → 每篇一个 Document → embed → VectorStore
+
+检索（每次提问）
+  问题 → embed → 算余弦相似度 → 取 Top-K → 把原文交给模型
+</code></pre>
+<h4>关键代码：两个 Bean + 一次 search</h4>
+<pre><code class="language-java">@Bean
+@Primary                                   // 必须标！见下面的坑
+public EmbeddingModel embeddingModel() {
+    return new LocalEmbeddingModel();      // 换成 OpenAiEmbeddingModel 就是真语义检索
+}
+
+@Bean
+public VectorStore vectorStore(EmbeddingModel embeddingModel) {
+    return SimpleVectorStore.builder(embeddingModel).build();   // 内存版，够用
+}
+</code></pre>
+<pre><code class="language-java">// 检索：把原来的 LIKE 换掉
+List&lt;Document&gt; docs = vectorStore.similaritySearch(SearchRequest.builder()
+        .query(keyword)              // 用户原话直接进来，不用分词
+        .topK(3)                     // 取最像的 3 篇
+        .similarityThreshold(0.1)    // 低于这个分就当没查到
+        .build());
+</code></pre>
+<pre><code class="language-java">// 建索引：应用起来后做，别拖慢启动和健康检查
+@EventListener(ApplicationReadyEvent.class)
+public void init() { refresh(); }
+
+public synchronized void refresh() {
+    if (!indexedIds.isEmpty()) {
+        vectorStore.delete(new ArrayList&lt;&gt;(indexedIds));   // 先删旧的
+        indexedIds.clear();
+    }
+    // 读 enabled=1 的文章 → 每篇一个 Document(id=文章ID, text=标题+正文, metadata=标题/正文/分类)
+    vectorStore.add(documents);
+}
+</code></pre>
+<blockquote>
+<p><strong>「索引是快照」是这一节最重要的一句话</strong><br>
+<code>SimpleVectorStore</code> 里存的是<strong>建索引那一刻</strong>的知识库。你在后台加了一篇文章、删了一条旧政策，向量库里还是老内容。<br>
+所以 <code>KnowledgeService</code> 的 create / update / delete 后面必须跟一次 <code>refresh()</code>。<br>
+很多人写完 RAG 觉得「AI 记性不好、老是引用已下线的政策」，真实原因就在这里——<strong>不是模型笨，是你没告诉它世界变了</strong>。</p>
+</blockquote>
+<h4>怎么验证</h4>
+<ol>
+<li>问「退款一般几天能到账？」→ 命中《退款到账时间说明》，返回文本里带相似度分数。</li>
+<li>后台新增一篇《货到付款说明》→ 紧接着问「你们支持货到付款吗」→ 能答出来（说明索引刷新了）。</li>
+<li>删掉这篇 → 再问同一个问题 → 回到「知识库中没有找到相关资料，建议转人工」。</li>
+</ol>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>DeepSeek 没有 <code>/embeddings</code> 接口</strong>。很多 starter 会自动配一个指向 <code>api.openai.com</code> 的 <code>EmbeddingModel</code>，真调过去只会 404。<br>
+所以本工程手写了一个<strong>本地哈希向量</strong>（中文按单字 + 相邻双字，英文按词，384 维、L2 归一化）：能演示完整链路，但<strong>不认识同义词</strong>（「退款」和「退钱」在它眼里是两回事）。要真语义，把这一行换成真实的 embedding 模型即可，<code>VectorStore</code> 和检索代码一行都不用改——<strong>这就是接口的价值</strong>。</li>
+<li><strong><code>@Primary</code> 不能漏</strong>。容器里有两个 <code>EmbeddingModel</code> 时，不标主 Bean 会注入到 OpenAI 那个，症状是启动就报 401/404。</li>
+<li><strong>阈值要跟着模型换</strong>。哈希向量的分值普遍偏低（0.1 左右才捞得到东西）；换成真实 embedding 后，0.6~0.7 才合理。阈值设太高 = 永远「查不到」，设太低 = 什么垃圾都进来。</li>
+<li><strong>为什么不直接上 <code>QuestionAnswerAdvisor</code></strong>：它会把检索结果<strong>直接拼进 Prompt</strong>，绕过工具层。那样右侧AI ACTIVITY 面板就看不到「这次检索了什么」，也没法在返回里给出处。对<strong>有工具面板</strong>的项目，工具化更合适；纯问答、没有面板的场景，Advisor 更省事。</li>
+</ul>
+
+<h3>7.4 工具超时与重试：换一个 Bean，全局生效</h3>
+<h4>为什么要做</h4>
+<p>工具方法就是普通 Java 方法，里面会查库、调第三方接口。数据库一卡、第三方一超时，这轮对话就<strong>一直挂着</strong>——用户盯着打字光标等 30 秒，最后看到「AI 调用失败」。</p>
+<p>逐个在 <code>@Tool</code> 方法里写 try-catch 有三个问题：啰嗦、容易漏、超时根本 catch 不到（方法卡住了，不会抛异常）。</p>
+<p>正确的位置是<strong>框架执行工具的那一层</strong>：<code>ToolCallingManager</code>。换掉这个 Bean，所有工具自动受同一套策略管——这就是「横切关注点」该待的地方。</p>
+<h4>关键代码：装饰器 + Future.get(timeout)</h4>
+<pre><code class="language-java">public class ResilientToolCallingManager implements ToolCallingManager {
+
+    private final ToolCallingManager delegate;   // 默认实现，真正干活的
+    private final long timeoutMs;
+
+    @Override
+    public ToolExecutionResult executeToolCalls(Prompt prompt, ChatResponse chatResponse) {
+        Future&lt;ToolExecutionResult&gt; future =
+                executor.submit(() -&gt; delegate.executeToolCalls(prompt, chatResponse));
+        try {
+            return future.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            return busyResult(prompt, chatResponse);   // 伪造一条「系统繁忙」的工具返回
+        } catch (ExecutionException e) {
+            // 失败：读工具重试一次，写工具直接降级
+            return busyResult(prompt, chatResponse);
+        }
+    }
+}
+</code></pre>
+<pre><code class="language-java">// 注册：把默认实现包一层
+@Bean
+public ToolCallingManager toolCallingManager(ToolCallbackResolver resolver,
+                                             ToolExecutionExceptionProcessor processor,
+                                             @Value(&quot;${app.ai.tool.timeout-ms:3000}&quot;) long timeoutMs) {
+    DefaultToolCallingManager delegate = DefaultToolCallingManager.builder()
+            .toolCallbackResolver(resolver)
+            .toolExecutionExceptionProcessor(processor)
+            .build();
+    return new ResilientToolCallingManager(delegate, timeoutMs);
+}
+</code></pre>
+<p>两个设计取舍，比代码本身更重要：</p>
+<table>
+<thead>
+<tr>
+<th>取舍</th>
+<th>怎么做</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>超时<strong>不抛异常</strong></td>
+<td>伪造一条内容为「系统繁忙」的工具返回给模型</td>
+<td>异常抛出去，整轮对话就断了，用户看到「AI 挂了」；给它一句「系统繁忙」，模型能自己换成「稍后再试或转人工」，体验完全不同</td>
+</tr>
+<tr>
+<td>写工具<strong>不重试</strong></td>
+<td><code>createTicket</code> 这类有副作用的工具，最多执行一次</td>
+<td>超时<strong>不代表没写成功</strong>。重试很可能落两张工单，客户被回访两次</td>
+</tr>
+</tbody>
+</table>
+<h4>怎么验证</h4>
+<p>不改代码，用参数把超时压到 1 毫秒起一个实例，问一句物流：</p>
+<pre><code class="language-bash">mvn spring-boot:run -Dspring-boot.run.arguments=&quot;--server.port=8084 --app.ai.tool.timeout-ms=1&quot;
+</code></pre>
+<p>期望：模型回「暂时查不到物流，系统响应超时，建议稍后再试」，<strong>对话没有中断</strong>，HTTP 依然是 200。<br>
+如果看到 500 或者 error 事件，说明异常逃出去了。</p>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>伪造的 tool 响应必须和 <code>tool_calls</code> 一一对应</strong>（<code>id</code>、<code>name</code> 都要对上），否则下一轮请求会被模型服务端以「tool 消息没有对应的 tool_calls」拒掉（400）。这是最容易踩的一个。</li>
+<li><strong>超时的本质是「我不等了」，不是「它停了」</strong>。<code>future.cancel(true)</code> 对正在阻塞的 JDBC 查询<strong>无效</strong>——线程还在跑，只是没人等它的结果。所以数据库连接池要设查询超时，那是另一层的事。</li>
+<li><strong>线程池要用 daemon 线程</strong>，否则应用关不掉。</li>
+<li><strong>超时值别拍脑袋</strong>。先看日志里工具的真实耗时（本项目 100~300ms），再设一个 3~5 倍的余量。设 1 秒会把正常的慢查询也砍掉。</li>
+</ul>
+
+<h3>7.5 流式「停止生成」：让 Disposable 找得回来</h3>
+<h4>为什么要做</h4>
+<p>用户看到回答跑偏了，只想重问一句。但流不会停——模型继续吐字，token 继续烧，而前端已经不要了。<br>
+更糟的是：用户直接关掉页面，你还以为这轮正常结束了。</p>
+<h4>难点在哪</h4>
+<p><code>Disposable</code>（订阅句柄）是 <code>chatStream()</code> 方法里的<strong>局部变量</strong>。前端点「停止」时，HTTP 请求是<strong>另一个线程、另一次请求</strong>，手里只有一个 <code>traceId</code>。<br>
+所以要有一张登记簿：<code>traceId → (emitter, disposable, 收尾动作)</code>。</p>
+<pre><code class="language-java">public record StreamSession(SseEmitter emitter, Disposable disposable, Runnable onCancel) {}
+
+private final Map&lt;String, StreamSession&gt; sessions = new ConcurrentHashMap&lt;&gt;();
+
+// 发流时登记
+sessions.put(traceId, new StreamSession(emitter, disposable, () -&gt; {
+    // 收尾：把已生成的部分落库、补一条 canceled 事件、关流
+}));
+
+// 取消：另一个线程按 traceId 找回来
+public boolean cancel(String traceId) {
+    StreamSession s = sessions.remove(traceId);
+    if (s == null) return false;          // 已经结束了 → 幂等，不报错
+    s.disposable().dispose();             // 停上游：不再有 delta
+    s.onCancel().run();                   // 收尾
+    return true;
+}
+</code></pre>
+<p>取消时服务端要做四件事，缺一件就会出问题：</p>
+<table>
+<thead>
+<tr>
+<th>步骤</th>
+<th>做什么</th>
+<th>漏了会怎样</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>disposable.dispose()</code></td>
+<td>模型继续生成，token 照扣</td>
+</tr>
+<tr>
+<td>2</td>
+<td>把<strong>已生成的部分</strong>落库</td>
+<td>屏幕上有一半，翻历史却没有这条</td>
+</tr>
+<tr>
+<td>3</td>
+<td>在同一条 SSE 上补 <code>canceled</code> 事件，再关流</td>
+<td>前端一直转圈，不知道已经结束了</td>
+</tr>
+<tr>
+<td>4</td>
+<td>从登记簿 <code>remove</code></td>
+<td>Map 只增不减 → 内存泄漏</td>
+</tr>
+</tbody>
+</table>
+<h4>怎么验证</h4>
+<pre><code class="language-bash"># 1) 发一个会长篇大论的问题，把 SSE 输出重定向到文件
+curl -N -X POST http://localhost:8080/api/chat/stream -H &quot;Content-Type: application/json&quot; \
+  -d '{&quot;customerId&quot;:1,&quot;message&quot;:&quot;请详细介绍你们的售后服务流程，分四类写，越详细越好&quot;}' &gt; sse.out
+
+# 2) 另开一个终端，从文件里取出 traceId，调用取消
+curl -X POST http://localhost:8080/api/chat/stream/tr-xxxxxxxx/cancel
+</code></pre>
+<p>期望：<code>cancel</code> 返回 <code>true</code>；<code>sse.out</code> 的 <code>delta</code> 立刻停止增长，尾部出现 <code>event: canceled</code>；数据库里那条 assistant 消息是「半截」的。<br>
+再点一次取消，返回 <code>false</code>——<strong>幂等</strong>，不该报错。</p>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>key 用 <code>traceId</code>，不要用 <code>conversationId</code></strong>。同一会话可能同时跑两轮流（用户手快点了两次），conversationId 会互相覆盖。</li>
+<li><strong>正常结束、异常、超时、客户端断开，四个出口都要 <code>remove</code></strong>。少写一个，这张表就只增不减。</li>
+<li><strong><code>done</code> 和 <code>canceled</code> 互斥</strong>，前端只能收尾一次，否则统计会被算两次。</li>
+<li><strong>这只是「前端不用了」级别的停止</strong>。想做到「账单也立刻停」，得靠模型服务端支持 abort，或者干脆用更短的 <code>max-tokens</code>。</li>
+</ul>
+
+<h3>7.6 回复质量评测脚本：改完敢说「没变差」</h3>
+<h4>为什么要做</h4>
+<p>调 prompt 是最容易自我欺骗的活儿：改一句话，这个问题答好了，你很高兴；另外三个问题悄悄变差了，你根本发现不了。<br>
+<strong>没有评测集，所有的「优化」都只是手感。</strong></p>
+<h4>关键做法：问题 + 期望关键词</h4>
+<p>每条用例只关心<strong>事实有没有说对</strong>，不关心语气、长度、格式：</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: 5,
+  &quot;question&quot;: &quot;七天无理由退货，运费谁承担？&quot;,
+  &quot;expectAny&quot;: [&quot;客户承担&quot;, &quot;买家承担&quot;],
+  &quot;note&quot;: &quot;知识库原文：非质量问题的退货运费由客户承担&quot;
+}
+</code></pre>
+<p>跑批脚本读这个 JSON，逐条问、逐条判、最后算命中率：</p>
+<pre><code class="language-bash">node tools/eval/run-eval.mjs --base http://localhost:8080                # 20 条全跑
+node tools/eval/run-eval.mjs --only 5,6,15                              # 只跑几条，调试用
+node tools/eval/run-eval.mjs --mode stream --threshold 0.9              # 走 SSE，低于 90% 退出码 1
+</code></pre>
+<p>最后那条 <code>--threshold</code> 是重点：<strong>它让评测能挂到 CI 上</strong>。改了 prompt、换了模型，流水线跑一遍，通过率掉了就直接失败，而不是等用户来投诉。</p>
+<h4>怎么验证</h4>
+<p>先跑一次全绿（本项目当前 20/20，平均约 2 秒一条），然后故意把 system prompt 里「不确定就转人工」删掉，再跑一次——你应该看到通过率下降。那一刻你就理解它值钱了。</p>
+<h4>坑在哪</h4>
+<ul>
+<li><strong>关键词必须来自真实知识库原文</strong>。凭印象写「退款 3 天到账」，而库里写的是「1~3 个工作日」，就会误判。</li>
+<li><strong>只查事实，不查措辞</strong>。把「请」「您」这类礼貌词写进期望，改一句文案就能让评测变差，那测的就不是质量了。</li>
+<li><strong>每跑一次都会新建会话</strong>。脚本要能自动清理（本项目跑完会自动 DELETE，加 <code>--keep</code> 才保留），否则左侧会话列表会被刷满。</li>
+<li><strong>通过率高 ≠ 好用</strong>。它只能证明「没有明显说错」，证明不了「用户满意」。真正上线还要看人工抽检和差评率。</li>
+</ul>
+
+<h3>7.7 六个改造串起来看</h3>
+<p>做完这六件事，同一个 Agent 的性质就变了：它从「一个能聊天的 Demo」变成了「一个可以说清楚成本、控得住故障、改得动、停得下的系统」。</p>
+<table>
+<thead>
+<tr>
+<th>改造</th>
+<th>解决什么问题</th>
+<th>代码落在哪</th>
+<th>不做会怎样</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>token 统计</td>
+<td>成本不可见</td>
+<td><code>AgentService</code> + <code>chat_message</code> 三列</td>
+<td>月底账单出来才知道贵，还不知道贵在哪一轮</td>
+</tr>
+<tr>
+<td>查我的订单</td>
+<td>模型猜身份</td>
+<td><code>TicketTools#queryMyOrders</code></td>
+<td>用户必须背单号；模型编 ID 会串号，属于事故</td>
+</tr>
+<tr>
+<td>向量检索</td>
+<td>关键词匹配太笨</td>
+<td><code>rag/</code> 三个类</td>
+<td>问「退钱」答不出「退款」，问「运费」捞回一堆无关文章</td>
+</tr>
+<tr>
+<td>超时与重试</td>
+<td>一个慢查询拖死一轮</td>
+<td><code>ai/ResilientToolCallingManager</code></td>
+<td>数据库一卡，用户等 30 秒看到「AI 调用失败」</td>
+</tr>
+<tr>
+<td>停止生成</td>
+<td>token 烧给不要的答案</td>
+<td><code>ai/StreamSessionRegistry</code></td>
+<td>用户关了页面，模型还在写，钱照扣</td>
+</tr>
+<tr>
+<td>评测脚本</td>
+<td>改 prompt 靠手感</td>
+<td><code>tools/eval/</code></td>
+<td>修好一个问题、弄坏两个，还看不出来</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>还差什么才算真上线？</strong><br>
+这一篇覆盖的是「应用内」的工程化。剩下的是「应用外」的：<strong>限流与配额</strong>（防单个用户刷爆）、<strong>多实例下的会话归属</strong>（sticky session 或把记忆彻底外置）、<strong>记录增量落库与补偿</strong>（中途崩溃不留半条数据）、<strong>人工兜底入口</strong>（AI 搞不定时一键转人工）。<br>
+这些不在 Spring AI 的范围内，但少了它们，前面做的都白做。</p>
+</blockquote>
+
+<hr>
+<h2>附 A：六个台阶和你项目 TODO 的对应关系</h2>
+<p>你现在这个 <code>cs-agent</code> 工程，其实就是把这 6 级拆成了 7 个 TODO。学的时候对照着来：</p>
+<table>
+<thead>
+<tr>
+<th>台阶</th>
+<th>你项目里的位置</th>
+<th>搜什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>AgentService#chat</code></td>
+<td><code>TODO 学习点 ②</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>AiConfig#chatClient</code>（system + memory）</td>
+<td><code>TODO 学习点 ①</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>TicketTools#queryOrder</code> / <code>#searchKnowledge</code></td>
+<td><code>TODO 学习点 ⑤ ⑥</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>TicketTools#createTicket</code>（多步：查→判断→建单）</td>
+<td><code>TODO 学习点 ⑦</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>AgentService#analyze</code></td>
+<td><code>TODO 学习点 ④</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td><code>AgentService#chatStream</code></td>
+<td><code>TODO 学习点 ③</code></td>
+</tr>
+</tbody>
+</table>
+<p>建议做法：<strong>每看完一级，只改对应的那一个 TODO，改完立刻用前端验证</strong>。不要一次改完再运行。</p>
+<p>进阶篇那六个工程化改造，对应的是 <code>docs/04</code> 的「第 6 阶段作业」，代码位置如下：</p>
+<table>
+<thead>
+<tr>
+<th>改造</th>
+<th>代码落在哪</th>
+<th>对应作业</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>token 统计</td>
+<td><code>AgentService#chat</code> / <code>#chatStream</code>、<code>vo/TokenUsageVO</code></td>
+<td>⑤</td>
+</tr>
+<tr>
+<td>查我的所有订单</td>
+<td><code>TicketTools#queryMyOrders</code>、<code>AgentService#toolContext</code></td>
+<td>③</td>
+</tr>
+<tr>
+<td>向量检索</td>
+<td><code>config/RagConfig</code>、<code>rag/KnowledgeVectorService</code>、<code>rag/LocalEmbeddingModel</code></td>
+<td>②</td>
+</tr>
+<tr>
+<td>超时与重试</td>
+<td><code>ai/ResilientToolCallingManager</code>、<code>AiConfig#toolCallingManager</code></td>
+<td>④</td>
+</tr>
+<tr>
+<td>停止生成</td>
+<td><code>ai/StreamSessionRegistry</code>、<code>ChatController</code> 的 <code>/cancel</code></td>
+<td>⑦</td>
+</tr>
+<tr>
+<td>评测脚本</td>
+<td><code>tools/eval/cases.json</code>、<code>tools/eval/run-eval.mjs</code></td>
+<td>⑥</td>
+</tr>
+<tr>
+<td>记忆落库（第 2 级的进阶）</td>
+<td><code>AiConfig#chatMemory(ChatMemoryRepository)</code></td>
+<td>①</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>附 B：报错对照表</h2>
+<table>
+<thead>
+<tr>
+<th>你看到的</th>
+<th>大概率原因</th>
+<th>去哪儿看</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>No qualifying bean of type 'ChatClient.Builder'</code></td>
+<td>没引 starter，或 <code>spring.ai.chat.client.enabled=false</code></td>
+<td>pom.xml</td>
+</tr>
+<tr>
+<td><code>401 Authentication Fails</code></td>
+<td>Key 无效 / 复制时带了空格</td>
+<td>环境变量</td>
+</tr>
+<tr>
+<td><code>404 model not found</code></td>
+<td>模型名写错（如 <code>deepseek-chat</code> 写成 <code>deepseek</code>）</td>
+<td>application.yml</td>
+</tr>
+<tr>
+<td><code>429</code> / 余额不足</td>
+<td>欠费或限流</td>
+<td>平台控制台</td>
+</tr>
+<tr>
+<td>AI 不调工具</td>
+<td>description 太模糊 / 没 <code>.tools()</code></td>
+<td>打开 <code>org.springframework.ai</code> debug 日志</td>
+</tr>
+<tr>
+<td>工具报了异常但 AI 说"成功了"</td>
+<td>工具里 try-catch 吞了异常</td>
+<td>检查工具内部</td>
+</tr>
+<tr>
+<td>返回的枚举值不在字典里</td>
+<td>字段描述没列可选值</td>
+<td><code>@JsonPropertyDescription</code></td>
+</tr>
+<tr>
+<td>流式输出卡住不结束</td>
+<td>前端 SSE 没处理 <code>complete</code></td>
+<td>前端 chat.js</td>
+</tr>
+<tr>
+<td>AI 引用已经删掉的政策 / 答非所问</td>
+<td>向量索引还是旧的（快照没刷新）</td>
+<td>调一次知识库写接口，或重启</td>
+</tr>
+<tr>
+<td><code>Table 'SPRING_AI_CHAT_MEMORY' doesn't exist</code></td>
+<td><code>initialize-schema</code> 还是默认的 <code>embedded</code></td>
+<td>application.yml</td>
+</tr>
+<tr>
+<td>注入 <code>EmbeddingModel</code> 时报 401 / 404</td>
+<td>本地 Bean 没标 <code>@Primary</code>，注入到了 OpenAI 那个</td>
+<td><code>RagConfig</code></td>
+</tr>
+<tr>
+<td>工具莫名返回「系统繁忙」</td>
+<td>超时时间设太小，或工具真的慢</td>
+<td><code>app.ai.tool.timeout-ms</code></td>
+</tr>
+<tr>
+<td><code>usage</code> 一直是 <code>null</code></td>
+<td>流式没开 <code>stream-usage</code>；或该模型不返回 usage</td>
+<td>application.yml</td>
+</tr>
+<tr>
+<td>点「停止」返回 <code>false</code></td>
+<td>这一轮已经生成完了（或 traceId 不对）</td>
+<td>正常现象，接口是幂等的</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>附 C：术语对照（看官网时不用来回查）</h2>
+<table>
+<thead>
+<tr>
+<th>英文</th>
+<th>中文</th>
+<th>一句话</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tool Calling / Function Calling</td>
+<td>工具调用 / 函数调用</td>
+<td>让模型能"点菜"</td>
+</tr>
+<tr>
+<td><code>ToolCallback</code></td>
+<td>工具回调</td>
+<td>工具的运行时代表，三种定义方式都产出它</td>
+</tr>
+<tr>
+<td><code>ToolDefinition</code></td>
+<td>工具定义</td>
+<td>发给模型的三件套：名字、描述、参数 schema</td>
+</tr>
+<tr>
+<td><code>ToolCallingManager</code></td>
+<td>工具调用管理器</td>
+<td>1.1 里负责执行工具、拼历史、再发请求</td>
+</tr>
+<tr>
+<td>Advisor</td>
+<td>顾问 / 中间件</td>
+<td>在请求前后插逻辑</td>
+</tr>
+<tr>
+<td>Chat Memory</td>
+<td>会话记忆</td>
+<td>给模型看的上下文</td>
+</tr>
+<tr>
+<td>Structured Output</td>
+<td>结构化输出</td>
+<td><code>.entity()</code>，输出可落库的对象</td>
+</tr>
+<tr>
+<td>RAG</td>
+<td>检索增强生成</td>
+<td>先查资料再回答（第 3 级的进阶版）</td>
+</tr>
+<tr>
+<td>Hallucination</td>
+<td>幻觉</td>
+<td>模型编造事实，靠工具和 prompt 抑制</td>
+</tr>
+<tr>
+<td>Embedding</td>
+<td>向量化</td>
+<td>把一段文字压成一串数字，语义越近数字越近</td>
+</tr>
+<tr>
+<td><code>VectorStore</code></td>
+<td>向量库</td>
+<td>存这些数字，并支持「给我最像的 K 条」</td>
+</tr>
+<tr>
+<td>Top-K</td>
+<td>取前 K 条</td>
+<td>检索返回几篇，本项目默认 3</td>
+</tr>
+<tr>
+<td>Usage / Token</td>
+<td>用量 / 计费单位</td>
+<td>prompt、completion、total 三个数，就是账单口径</td>
+</tr>
+<tr>
+<td>SSE</td>
+<td>服务器推送事件</td>
+<td><code>text/event-stream</code>，流式输出走的就是它</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2>附 D：官方原文地址（1.1 版）</h2>
+<ul>
+<li>Chat Client：<code>https://docs.spring.io/spring-ai/reference/1.1/api/chatclient.html</code></li>
+<li>Tool Calling：<code>https://docs.spring.io/spring-ai/reference/1.1/api/tools.html</code></li>
+<li>Chat Memory：<code>https://docs.spring.io/spring-ai/reference/1.1/api/chat-memory.html</code></li>
+<li>Advisors：<code>https://docs.spring.io/spring-ai/reference/1.1/api/advisors.html</code></li>
+<li>Structured Output：<code>https://docs.spring.io/spring-ai/reference/1.1/api/structured-output-converter.html</code></li>
+<li>Embeddings：<code>https://docs.spring.io/spring-ai/reference/1.1/api/embeddings.html</code></li>
+<li>Vector Databases：<code>https://docs.spring.io/spring-ai/reference/1.1/api/vectordbs.html</code></li>
+</ul>
+<blockquote>
+<p>注意把 URL 里的 <code>1.1</code> 留着。去掉版本号会跳到 2.0，写法不一样。</p>
+</blockquote>
+<hr>
+<h2>最后：一张图记住全部</h2>
+<pre><code>        ┌─────────────────────────────────────────────┐
+        │  Agent = 模型 + 工具 + 循环                  │
+        └─────────────────────────────────────────────┘
+
+  第1级   ChatClient.prompt().user().call().content()
+            └─ 会说话
+
+  第2级   + defaultSystem（人设）
+          + MessageChatMemoryAdvisor（记事本）
+            └─ 有身份、记性
+
+  第3级   + @Tool（一双手）
+          + .tools(...)
+            └─ 能查真实数据
+
+  第4级   + 循环（Spring AI 自动跑）
+            └─ 会连续做多步
+
+  第5级   + .entity()
+            └─ 产出能存库的对象
+
+  第6级   + .stream() / toolContext / returnDirect
+            └─ 能给用户看、能接进工程
+
+  ────────────────────────────────────────────────
+  进阶篇   「能跑」和「敢上线」之间，就这六件事：
+
+    token 统计    → 成本看得见           .chatResponse() 的 usage
+    查我的订单    → 身份不问模型         toolContext("customerId")
+    向量检索      → 「意思像」代替「字面像」 EmbeddingModel + VectorStore
+    超时与重试    → 慢查询不再拖死一轮   ToolCallingManager 装饰器
+    停止生成      → 不要了就别再烧钱     Disposable + traceId 登记簿
+    评测脚本      → 改完知道有没有变差   20 条用例跑批
+
+  ────────────────────────────────────────────────
+  每一步都只加一个东西。卡住时，回到上一步确认它还正常。
+</code></pre>
+<hr>
+<p><strong>下一步</strong>：打开 <code>docs/04-学习路线与实现指引.md</code>，从第 1 阶段开始动手。<br>
+把 <code>AiConfig#chatClient</code> 那 3 行补上，然后问一句"我的订单 SO20261105001 到哪了"——<br>
+右侧AI ACTIVITY 面板出现 <code>trackLogistics</code> 轨迹的那一刻，就是你真正看懂 Agent 的时候。</p>
+<p>等你觉得"它好用，但我不知道它多贵、也不知道它什么时候会崩"的时候，再回来看<a href="#sec-adv">进阶篇</a>。</p>
+  </article>
+</main>
+
+<button class="totop" id="totop" title="回到顶部">
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 12.5V3.5M4 7l4-3.8L12 7"/></svg>
+</button>
+
+<script>
+(function(){
+  var content = document.getElementById('content');
+  var input   = document.getElementById('q');
+  var counter = document.getElementById('counter');
+  var prevBtn = document.getElementById('prev');
+  var nextBtn = document.getElementById('next');
+  var sidebar = document.getElementById('sidebar');
+  var tocBox  = document.getElementById('toc');
+  var marks = [], cur = -1, timer = null;
+
+  /* ---------- 目录 ---------- */
+  var heads = Array.prototype.slice.call(content.querySelectorAll('h2, h3'));
+  heads.forEach(function(h, i){
+    h.id = h.id || 'sec-' + i;   /* 章节自己写了 id 就保留，方便正文里做锚点链接 */
+    var a = document.createElement('a');
+    a.href = '#' + h.id;
+    a.textContent = h.textContent.replace(/\s+/g, ' ').trim();
+    a.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+    a.dataset.idx = i;
+    a.addEventListener('click', function(e){
+      if (window.innerWidth <= 1000) sidebar.classList.remove('open');
+    });
+    tocBox.appendChild(a);
+  });
+  var links = Array.prototype.slice.call(tocBox.querySelectorAll('a'));
+
+  /* ---------- 代码块复制按钮 ---------- */
+  Array.prototype.forEach.call(content.querySelectorAll('pre'), function(pre){
+    var wrap = document.createElement('div');
+    wrap.className = 'codeblock';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+    var btn = document.createElement('button');
+    btn.className = 'copybtn';
+    btn.type = 'button';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function(){
+      var txt = pre.innerText;
+      var done = function(){
+        btn.textContent = '已复制'; btn.classList.add('done');
+        setTimeout(function(){ btn.textContent = '复制'; btn.classList.remove('done'); }, 1400);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done, function(){ fallback(txt, done); });
+      } else { fallback(txt, done); }
+    });
+    wrap.appendChild(btn);
+  });
+  function fallback(txt, done){
+    var ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position='fixed'; ta.style.opacity='0';
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand('copy'); done(); } catch(e){}
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- 高亮 ---------- */
+  function clearMarks(){
+    Array.prototype.forEach.call(content.querySelectorAll('mark.hl'), function(m){
+      var p = m.parentNode;
+      p.replaceChild(document.createTextNode(m.textContent), m);
+      p.normalize();
+    });
+    marks = []; cur = -1;
+  }
+
+  function textNodes(){
+    var walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){
+        if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = n.parentElement;
+        if (!p) return NodeFilter.FILTER_REJECT;
+        if (p.closest('script, style, mark.hl')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    }, false);
+    var out = [], n;
+    while ((n = walker.nextNode())) out.push(n);
+    return out;
+  }
+
+  function highlight(q){
+    var nodes = textNodes();
+    var lower = q.toLowerCase(), qlen = q.length;
+    nodes.forEach(function(node){
+      var text = node.nodeValue, lt = text.toLowerCase();
+      var i = lt.indexOf(lower);
+      if (i < 0) return;
+      var frag = document.createDocumentFragment(), pos = 0;
+      while (i > -1){
+        if (i > pos) frag.appendChild(document.createTextNode(text.slice(pos, i)));
+        var m = document.createElement('mark');
+        m.className = 'hl';
+        m.textContent = text.slice(i, i + qlen);
+        frag.appendChild(m);
+        marks.push(m);
+        pos = i + qlen;
+        i = lt.indexOf(lower, pos);
+      }
+      if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  function focusMark(idx, smooth){
+    if (!marks.length) return;
+    if (idx < 0) idx = marks.length - 1;
+    if (idx >= marks.length) idx = 0;
+    if (marks[cur]) marks[cur].classList.remove('cur');
+    cur = idx;
+    marks[cur].classList.add('cur');
+    // 自己算位置：文档很长，翻搜索结果用平滑滚动会飘很久，这里直接跳
+    var box = marks[cur].getBoundingClientRect();
+    var dest = box.top + (window.pageYOffset || document.documentElement.scrollTop) - window.innerHeight / 2 + box.height / 2;
+    window.scrollTo({ top: Math.max(0, dest), behavior: 'instant' });
+    counter.textContent = (cur + 1) + ' / ' + marks.length;
+    prevBtn.disabled = false; nextBtn.disabled = false;
+  }
+
+  function resetCounter(){
+    counter.textContent = '';
+    counter.classList.remove('none');
+    prevBtn.disabled = true; nextBtn.disabled = true;
+  }
+
+  function runSearch(raw){
+    var q = (raw || '').trim();
+    clearMarks();
+    Array.prototype.forEach.call(links, function(a){ a.classList.remove('hit'); });
+
+    if (!q){ resetCounter(); return; }
+
+    highlight(q);
+
+    // 目录里命中的章节加标记
+    var lower = q.toLowerCase();
+    links.forEach(function(a){
+      if (a.textContent.toLowerCase().indexOf(lower) > -1) a.classList.add('hit');
+    });
+
+    if (marks.length){
+      counter.classList.remove('none');
+      focusMark(0, false);
+    } else {
+      counter.textContent = '无匹配';
+      counter.classList.add('none');
+      prevBtn.disabled = true; nextBtn.disabled = true;
+    }
+  }
+
+  input.addEventListener('input', function(){
+    clearTimeout(timer);
+    var v = input.value;
+    timer = setTimeout(function(){ runSearch(v); }, 110);
+  });
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      clearTimeout(timer);
+      if (input.value !== input.dataset.last){
+        input.dataset.last = input.value;
+        runSearch(input.value);
+        return;
+      }
+      focusMark(cur + (e.shiftKey ? -1 : 1));
+    } else if (e.key === 'Escape'){
+      input.value = ''; input.dataset.last = '';
+      runSearch('');
+      input.blur();
+    }
+  });
+  prevBtn.addEventListener('click', function(){ focusMark(cur - 1); });
+  nextBtn.addEventListener('click', function(){ focusMark(cur + 1); });
+
+  document.addEventListener('keydown', function(e){
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    var typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')){
+      e.preventDefault(); input.focus(); input.select(); return;
+    }
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')){
+      e.preventDefault(); input.focus(); input.select(); return;
+    }
+    if (e.key === '/' && !typing){ e.preventDefault(); input.focus(); return; }
+    if (e.key === 'Escape' && document.activeElement === input){
+      input.value=''; input.dataset.last=''; runSearch(''); input.blur();
+    }
+  });
+
+  /* ---------- 滚动：进度条 + 目录高亮 + 回到顶部 ---------- */
+  var bar = document.getElementById('progress');
+  var top = document.getElementById('totop');
+  var ticking = false;
+
+  function onScroll(){
+    var st = window.pageYOffset || document.documentElement.scrollTop;
+    var h  = document.documentElement.scrollHeight - window.innerHeight;
+    bar.style.width = (h > 0 ? Math.min(100, st / h * 100) : 0) + '%';
+    top.classList.toggle('show', st > 500);
+
+    var line = 96, activeIdx = 0;
+    for (var i = 0; i < heads.length; i++){
+      if (heads[i].getBoundingClientRect().top <= line) activeIdx = i;
+    }
+    links.forEach(function(a, i){ a.classList.toggle('active', i === activeIdx); });
+    ticking = false;
+  }
+  window.addEventListener('scroll', function(){
+    if (!ticking){ ticking = true; requestAnimationFrame(onScroll); }
+  }, { passive: true });
+  window.addEventListener('resize', onScroll);
+  onScroll();
+
+  top.addEventListener('click', function(){ window.scrollTo({ top: 0, behavior: 'smooth' }); });
+
+  /* ---------- 移动端目录开关 ---------- */
+  document.getElementById('navtoggle').addEventListener('click', function(e){
+    e.stopPropagation();
+    sidebar.classList.toggle('open');
+  });
+  document.addEventListener('click', function(e){
+    if (window.innerWidth <= 1000 && sidebar.classList.contains('open')
+        && !sidebar.contains(e.target)) sidebar.classList.remove('open');
+  });
+})();
+</script>
+</body>
+</html>

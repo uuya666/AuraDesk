@@ -1,0 +1,34 @@
+# ---------- Maven 构建产物 ----------
+backend/target/
+target/
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.classpath
+.project
+
+# ---------- 日志与临时文件 ----------
+*.log
+logs/
+*.tmp
+*.bak
+
+# ---------- 前端（无构建步骤，但排除依赖目录） ----------
+node_modules/
+
+# ---------- 系统文件 ----------
+.DS_Store
+Thumbs.db
+
+# ---------- 敏感信息 ----------
+# application.yml 里只有占位符，真实 Key 请用环境变量 AI_API_KEY
+*.env
+.env.local
+
+# 评测脚本产物（时间戳报告不要提交）
+tools/eval/report-*.json
