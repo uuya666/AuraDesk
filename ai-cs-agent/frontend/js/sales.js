@@ -800,7 +800,7 @@
             type = type || this.chartType;
             const names = { line: '折线图', bar: '柱状图', pie: '饼状图' };
             const granWord = { day: '日', week: '周', month: '月', year: '年' }[this.granularity] || '日';
-            const gran = { day: '每日售货', week: '每周售货', month: '每月售货', year: '每年售货' }[this.granularity] || '每日售货';
+            const gran = { day: '销量统计', week: '周销量统计', month: '月销量统计', year: '年销量统计' }[this.granularity] || '销量统计';
             const titles = {
                 line: gran + ' · 销售趋势',
                 bar: gran + ' · 销售额对比',
@@ -890,7 +890,7 @@
                 const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
                 if (!blob) throw new Error('图片生成失败，请重试');
 
-                const name = '每日售货-' + names[type] + '-' + this.state.start + '_' + this.state.end + '.png';
+                const name = '销量统计-' + names[type] + '-' + this.state.start + '_' + this.state.end + '.png';
                 this.saveBlob(blob, name);
                 UI.toast('已导出 ' + name);
             } catch (e) {
@@ -922,7 +922,7 @@
                 }
 
                 const blob = await res.blob();
-                const name = '每日售货-' + this.state.start + '_' + this.state.end + '.xlsx';
+                const name = '销量统计-' + this.state.start + '_' + this.state.end + '.xlsx';
                 this.saveBlob(blob, name);
 
                 UI.toast('已导出 ' + name);

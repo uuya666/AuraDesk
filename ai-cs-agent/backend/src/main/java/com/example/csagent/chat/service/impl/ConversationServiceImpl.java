@@ -111,6 +111,12 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     public void saveMessage(String conversationId, String role, String content, String traceId,
                             Integer costMs, TokenUsageVO usage, int toolCalls) {
+        saveMessage(conversationId, role, content, traceId, costMs, usage, toolCalls, null);
+    }
+
+    @Override
+    public void saveMessage(String conversationId, String role, String content, String traceId,
+                            Integer costMs, TokenUsageVO usage, int toolCalls, String toolNames) {
         ChatMessage message = new ChatMessage();
         message.setConversationId(conversationId);
         message.setRole(role);
@@ -118,6 +124,7 @@ public class ConversationServiceImpl implements ConversationService {
         message.setTraceId(traceId);
         message.setCostMs(costMs);
         message.setToolCalls(toolCalls);
+        message.setToolNames(toolNames != null && !toolNames.isBlank() ? toolNames : null);
         if (usage != null) {
             message.setPromptTokens(usage.promptTokens());
             message.setCompletionTokens(usage.completionTokens());

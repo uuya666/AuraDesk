@@ -169,14 +169,14 @@
             const html = ''
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>姓名</label>'
-                + '    <input id="ufName" class="input" maxlength="50" placeholder="例如 张伟" value="'
+                + '    <input id="ufName" class="input" maxlength="50" value="'
                 + UI.escapeHtml(isEdit ? item.name : '') + '"></div>'
                 + '  <div class="form-row"><label>手机号</label>'
-                + '    <input id="ufPhone" class="input" maxlength="11" placeholder="11 位手机号" value="'
+                + '    <input id="ufPhone" class="input" maxlength="11" value="'
                 + UI.escapeHtml(isEdit ? item.phone : '') + '"></div>'
                 + '</div>'
-                + '<div class="form-row"><label>账号（选填）</label>'
-                + '  <input id="ufAccount" class="input" maxlength="20" placeholder="4~20 位，字母开头，可用来登录；留空则只能用手机号登录" value="'
+                + '<div class="form-row"><label>账号</label>'
+                + '  <input id="ufAccount" class="input" maxlength="20" value="'
                 + UI.escapeHtml(isEdit ? (item.account || '') : '') + '"></div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>等级</label><select id="ufLevel" class="select">'
@@ -185,11 +185,11 @@
                 + '<option value="1">启用</option><option value="0">停用</option></select></div>'
                 + '</div>'
                 + '<div class="form-row"><label>备注</label>'
-                + '  <textarea id="ufRemark" maxlength="255" style="min-height:80px" placeholder="关注点、历史问题，客服对话时会参考">'
+                + '  <textarea id="ufRemark" maxlength="255" style="min-height:80px">'
                 + UI.escapeHtml(isEdit ? (item.remark || '') : '') + '</textarea></div>';
 
             UI.Modal.open({
-                title: isEdit ? '编辑用户 · #' + item.id : '新增用户',
+                title: isEdit ? '编辑客户 · #' + item.id : '新增客户',
                 html,
                 buttons: [
                     { label: '取消' },

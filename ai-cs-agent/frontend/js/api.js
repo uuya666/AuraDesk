@@ -54,8 +54,11 @@
         del: (path) => request(path, { method: 'DELETE' }),
 
         /* ---------------- 登录 / 注册 ---------------- */
-        login: (account, password, loginType) =>
-            request('/api/auth/login', { method: 'POST', body: { account, password, loginType } }),
+        captcha: () => request('/api/auth/captcha'),
+        sendSms: (phone, scene) =>
+            request('/api/auth/sms/send', { method: 'POST', body: { phone, scene } }),
+        login: (account, password, captcha, loginType) =>
+            request('/api/auth/login', { method: 'POST', body: { account, password, captcha, loginType } }),
         register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
         logout: () => request('/api/auth/logout', { method: 'POST' }),
         authMe: () => request('/api/auth/me'),
@@ -105,15 +108,111 @@
         chatMetricsDaily: (startDate, endDate) =>
             request('/api/chat/metrics/daily?' + new URLSearchParams({ startDate, endDate }).toString()),
 
+        uploadFeedbackImage: (file) => {
+            const form = new FormData();
+            form.append('file', file);
+            return request('/api/feedback/images', { method: 'POST', form });
+        },
+        createFeedback: (body) => request('/api/feedback', { method: 'POST', body }),
+        myFeedback: (query) => request('/api/feedback/mine?' + new URLSearchParams(query).toString()),
+        feedbackPage: (query) => {
+            const q = new URLSearchParams();
+            Object.keys(query || {}).forEach((key) => {
+                if (query[key] !== '' && query[key] != null) q.set(key, query[key]);
+            });
+            return request('/api/feedback?' + q.toString());
+        },
+        feedbackDetail: (id) => request('/api/feedback/' + id),
+        handleFeedback: (id, body) => request('/api/feedback/' + id, { method: 'PUT', body }),
+        deleteFeedback: (id) => request('/api/feedback/' + id, { method: 'DELETE' }),
+
         aiHealth: () => request('/api/ai/health'),
         aiTools: () => request('/api/ai/tools'),
         aiAnalyze: (content) => request('/api/ai/analyze', { method: 'POST', body: { content } }),
 
-        tickets: (query) => request('/api/tickets?' + new URLSearchParams(query).toString()),
+        aiProviders: () => request('/api/ai/models/providers'),
+        aiModels: () => request('/api/ai/models'),
+        aiModel: (id) => request('/api/ai/models/' + id),
+        createAiModel: (body) => request('/api/ai/models', { method: 'POST', body }),
+        updateAiModel: (id, body) => request('/api/ai/models/' + id, { method: 'PUT', body }),
+        deleteAiModel: (id) => request('/api/ai/models/' + id, { method: 'DELETE' }),
+        activateAiModel: (id) => request('/api/ai/models/' + id + '/activate', { method: 'POST' }),
+        testAiModel: (body) => request('/api/ai/models/test', { method: 'POST', body }),
+
+        // 空串参数直接丢掉：后端把 assigneeId= 当作 null，但少传更清楚
+        tickets: (query) => {
+            const q = new URLSearchParams();
+            Object.keys(query || {}).forEach((key) => {
+                const value = query[key];
+                if (value !== '' && value != null) q.set(key, value);
+            });
+            return request('/api/tickets?' + q.toString());
+        },
+        ticketStats: (assigneeId, unassigned) => {
+            const q = new URLSearchParams();
+            if (assigneeId != null && assigneeId !== '') q.set('assigneeId', assigneeId);
+            if (unassigned) q.set('unassigned', 'true');
+            const qs = q.toString();
+            return request('/api/tickets/stats' + (qs ? '?' + qs : ''));
+        },
         ticket: (id) => request('/api/tickets/' + id),
         createTicket: (body) => request('/api/tickets', { method: 'POST', body }),
         updateTicketStatus: (id, status) => request('/api/tickets/' + id + '/status', { method: 'PUT', body: { status } }),
-        assignTicket: (id, assignee) => request('/api/tickets/' + id + '/assign', { method: 'PUT', body: { assignee } }),
+        /** 指派：优先传客服账户 id；只传姓名时后端按自由文本处理（脚本/老调用方） */
+        assignTicket: (id, staffId, assignee) => request('/api/tickets/' + id + '/assign', {
+            method: 'PUT',
+            body: staffId != null ? { staffId } : { assignee }
+        }),
+
+        /* 账户：工单指派的下拉数据源、工作台的「当前客服」名单、管理员账户 */
+        staffList: (query) => {
+            const q = new URLSearchParams();
+            if (query && query.keyword) q.set('keyword', query.keyword);
+            if (query && query.enabled != null && query.enabled !== '') q.set('enabled', query.enabled);
+            // role=STAFF 客服（默认）/ ADMIN 管理员，两类账户共用一张表
+            if (query && query.role) q.set('role', query.role);
+            const qs = q.toString();
+            return request('/api/staff' + (qs ? '?' + qs : ''));
+        },
+        staffOptions: () => request('/api/staff/options'),
+        staffStats: (role) => request('/api/staff/stats' + (role ? '?role=' + encodeURIComponent(role) : '')),
+        staff: (id) => request('/api/staff/' + id),
+        createStaff: (body) => request('/api/staff', { method: 'POST', body }),
+        updateStaff: (id, body) => request('/api/staff/' + id, { method: 'PUT', body }),
+        updateStaffStatus: (id, enabled) =>
+            request('/api/staff/' + id + '/status', { method: 'PUT', body: { enabled } }),
+        deleteStaff: (id) => request('/api/staff/' + id, { method: 'DELETE' }),
+
+        /* 操作日志（客服操作监控）：只读。写入由后端切面自动完成，前端不手工上报 */
+        operationLogs: (query) => {
+            const p = query || {};
+            const q = new URLSearchParams();
+            q.set('pageNum', p.pageNum || 1);
+            q.set('pageSize', p.pageSize || 10);
+            if (p.module) q.set('module', p.module);
+            if (p.action) q.set('action', p.action);
+            if (p.success !== '' && p.success != null) q.set('success', p.success);
+            if (p.keyword) q.set('keyword', p.keyword);
+            if (p.from) q.set('from', p.from);
+            if (p.to) q.set('to', p.to);
+            return request('/api/operation-logs?' + q.toString());
+        },
+        operationLogStats: () => request('/api/operation-logs/stats'),
+
+        /* 登录日志：只读。写入由后端在登录、退出时完成 */
+        loginLogs: (query) => {
+            const p = query || {};
+            const q = new URLSearchParams();
+            q.set('pageNum', p.pageNum || 1);
+            q.set('pageSize', p.pageSize || 10);
+            if (p.action) q.set('action', p.action);
+            if (p.success !== '' && p.success != null) q.set('success', p.success);
+            if (p.keyword) q.set('keyword', p.keyword);
+            if (p.from) q.set('from', p.from);
+            if (p.to) q.set('to', p.to);
+            return request('/api/login-logs?' + q.toString());
+        },
+        loginLogStats: () => request('/api/login-logs/stats'),
 
         knowledgeList: (keyword, category) => {
             const q = new URLSearchParams();
@@ -181,6 +280,8 @@
          * 和 streamChat 是同一份后端逻辑，只是不走 SSE。
          */
         chat: (body) => request('/api/chat', { method: 'POST', body }),
+        agentInfo: () => request('/api/agent/info'),
+        agentInvoke: (body) => request('/api/agent/invoke', { method: 'POST', body }),
 
         /**
          * 主动停止正在进行的流式生成（第 6 阶段作业 7）。

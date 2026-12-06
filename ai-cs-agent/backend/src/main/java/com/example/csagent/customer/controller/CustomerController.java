@@ -9,6 +9,7 @@ import com.example.csagent.customer.service.CustomerService;
 import com.example.csagent.customer.vo.CustomerLookupVO;
 import com.example.csagent.customer.vo.CustomerStatsVO;
 import com.example.csagent.customer.vo.CustomerVO;
+import com.example.csagent.oplog.support.OpLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -73,6 +74,7 @@ public class CustomerController {
     }
 
     @Operation(summary = "新增用户", description = "手机号全表唯一，重复返回 409")
+    @OpLog(module = "CUSTOMER", action = "CREATE")
     @PostMapping
     public R<CustomerVO> create(@Valid @RequestBody CustomerSaveRequest request) {
         return R.ok(customerService.create(request));
@@ -80,6 +82,7 @@ public class CustomerController {
 
     @Operation(summary = "修改用户", description = "手机号重复返回 409；备注传空串表示清空")
     @PutMapping("/{id}")
+    @OpLog(module = "CUSTOMER", action = "UPDATE")
     public R<CustomerVO> update(@PathVariable("id") Long id,
                                 @Valid @RequestBody CustomerSaveRequest request) {
         return R.ok(customerService.update(id, request));
@@ -87,6 +90,7 @@ public class CustomerController {
 
     @Operation(summary = "启用 / 停用", description = "停用只是档案标记，历史订单、会话、工单照常可查")
     @PutMapping("/{id}/status")
+    @OpLog(module = "CUSTOMER", action = "STATUS")
     public R<CustomerVO> updateStatus(@PathVariable("id") Long id,
                                       @Valid @RequestBody CustomerStatusRequest request) {
         return R.ok(customerService.updateStatus(id, request.enabled()));
@@ -94,6 +98,7 @@ public class CustomerController {
 
     @Operation(summary = "删除用户", description = "还有订单/会话/工单时返回 409，请改为停用")
     @DeleteMapping("/{id}")
+    @OpLog(module = "CUSTOMER", action = "DELETE")
     public R<Void> delete(@PathVariable("id") Long id) {
         customerService.delete(id);
         return R.ok();

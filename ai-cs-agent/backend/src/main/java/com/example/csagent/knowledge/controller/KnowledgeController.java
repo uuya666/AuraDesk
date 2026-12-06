@@ -4,6 +4,7 @@ import com.example.csagent.common.R;
 import com.example.csagent.knowledge.dto.KnowledgeSaveRequest;
 import com.example.csagent.knowledge.entity.KnowledgeArticle;
 import com.example.csagent.knowledge.service.KnowledgeService;
+import com.example.csagent.oplog.support.OpLog;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -45,6 +46,7 @@ public class KnowledgeController {
     }
 
     @Operation(summary = "新增知识库文章")
+    @OpLog(module = "KNOWLEDGE", action = "CREATE")
     @PostMapping
     public R<KnowledgeArticle> create(@Valid @RequestBody KnowledgeSaveRequest request) {
         return R.ok(knowledgeService.create(request));
@@ -52,6 +54,7 @@ public class KnowledgeController {
 
     @Operation(summary = "修改知识库文章")
     @PutMapping("/{id}")
+    @OpLog(module = "KNOWLEDGE", action = "UPDATE")
     public R<KnowledgeArticle> update(@PathVariable("id") Long id,
                                       @Valid @RequestBody KnowledgeSaveRequest request) {
         return R.ok(knowledgeService.update(id, request));
@@ -59,6 +62,7 @@ public class KnowledgeController {
 
     @Operation(summary = "删除知识库文章")
     @DeleteMapping("/{id}")
+    @OpLog(module = "KNOWLEDGE", action = "DELETE")
     public R<Void> delete(@PathVariable("id") Long id) {
         knowledgeService.delete(id);
         return R.ok();

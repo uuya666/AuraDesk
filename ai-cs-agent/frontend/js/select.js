@@ -285,11 +285,13 @@
         const width = Math.max(rect.width, active.cascade ? CASCADE_MIN_WIDTH : MIN_WIDTH);
         const height = menu.offsetHeight;
 
-        let top = rect.bottom + 6;
-        if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - 6);
+        const gap = 6;
+        let top = rect.bottom + gap;
+        if (top + height > window.innerHeight - 8) top = Math.max(8, rect.top - height - gap);
 
-        menu.style.width = width + 'px';
-        menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) + 'px';
+        const menuWidth = width;
+        menu.style.width = menuWidth + 'px';
+        menu.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8)) + 'px';
         menu.style.top = top + 'px';
 
         const root = entryAt(0);

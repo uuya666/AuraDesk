@@ -5,6 +5,7 @@ import com.example.csagent.chat.mapper.ChatMetricsMapper;
 import com.example.csagent.chat.service.ChatMetricsService;
 import com.example.csagent.chat.vo.ChatMetricsDayVO;
 import com.example.csagent.chat.vo.ChatMetricsVO;
+import com.example.csagent.chat.vo.ChatToolUsageVO;
 import com.example.csagent.common.BizException;
 import com.example.csagent.common.ErrorCode;
 import org.springframework.stereotype.Service;
@@ -21,6 +22,7 @@ import java.util.Map;
  *
  * <p>与售货报表同一套口径风格：默认近 14 天、最长 92 天、逐日补零，
  * 让曲线图在没数据的日子里也占一格，不忽长忽短。
+ * 除逐日曲线外，还按工具名聚合一份「用了哪些工具」的列表。
  */
 @Service
 public class ChatMetricsServiceImpl implements ChatMetricsService {
@@ -52,7 +54,33 @@ public class ChatMetricsServiceImpl implements ChatMetricsService {
             rows.add(new ChatMetricsDayVO(day, toolCalls, costMs, totalTokens));
         }
 
-        return new ChatMetricsVO(range.start(), range.end(), rows);
+        return new ChatMetricsVO(range.start(), range.end(), rows, toolUsage(range));
+    }
+
+    /**
+     * 「用了哪些工具」：把区间内每条 assistant 消息的 tool_names 拆开计数。
+     *
+     * <p>排序按调用次数倒序，次数相同按方法名字母序，保证同一份数据每次打开顺序一致。
+     * 老消息没有 tool_names，聚合出来是空列表，前端会提示明细从升级后开始记录。
+     */
+    private List<ChatToolUsageVO> toolUsage(DateRange range) {
+        Map<String, Long> counter = new HashMap<>();
+        for (String row : chatMetricsMapper.toolNameRows(range.start(), range.end())) {
+            if (row == null) {
+                continue;
+            }
+            for (String part : row.split(",")) {
+                String name = part.trim();
+                if (!name.isEmpty()) {
+                    counter.merge(name, 1L, Long::sum);
+                }
+            }
+        }
+        return counter.entrySet().stream()
+                .sorted(Map.Entry.<String, Long>comparingByValue().reversed()
+                        .thenComparing(Map.Entry.comparingByKey()))
+                .map(e -> new ChatToolUsageVO(e.getKey(), e.getValue()))
+                .toList();
     }
 
     /** 起止日期兜底与校验：默认近 14 天、结束不晚于今天、最长 92 天、起不能大于止 */

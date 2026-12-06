@@ -76,7 +76,8 @@
             start: '',
             end: '',
             rows: [],
-            metric: 'toolCalls',   // toolCalls / costMs / totalTokens
+            tools: [],             // 「工具调用」页签的列表数据：{ name, calls }
+            metric: 'toolCalls',   // toolCalls（列表）/ costMs（曲线）/ totalTokens（曲线）
             hover: null,
             busy: false
         },
@@ -142,7 +143,9 @@
                     + '      <i class="lg lg-metric"></i><span id="metricsLegendText">工具调用次数</span>'
                     + '    </span>'
                     + '  </div>'
-                    + '  <div class="sales-chart-body metrics-chart-body"><canvas id="metricsChart"></canvas></div>'
+                    + '  <div class="sales-chart-body metrics-chart-body" id="metricsChartBody">'
+                    + '    <canvas id="metricsChart"></canvas></div>'
+                    + '  <div class="metrics-tool-list" id="metricsToolList" hidden></div>'
                     + '</div>',
                 buttons: [
                     { label: '关闭' }
@@ -199,7 +202,7 @@
             // 弹窗内尺寸变化后重绘；用节流避免拖拽窗口时疯狂重绘
             if (this._resizeTimer) clearTimeout(this._resizeTimer);
             this._resizeTimer = setTimeout(() => {
-                if (document.getElementById('metricsChart')) this.renderChart();
+                if (this.state.metric !== 'toolCalls' && document.getElementById('metricsChart')) this.renderChart();
             }, 140);
         },
 
@@ -231,6 +234,7 @@
                 this.state.busy = true;
                 const data = await Api.chatMetricsDaily(this.state.start, this.state.end);
                 this.state.rows = data.rows || [];
+                this.state.tools = data.tools || [];
                 this.state.hover = null;
                 this.renderStats();
                 this.syncChrome();
@@ -280,17 +284,92 @@
             ].map((c) => '<div class="stat-card"><span>' + c.label + '</span><b>' + c.value + '</b></div>').join('');
         },
 
+        /** 「工具调用」是列表，另外两个还是曲线：切页签时同步标题、图例和两块面板的显隐 */
         syncChrome() {
+            const isList = this.state.metric === 'toolCalls';
             const m = this.METRICS[this.state.metric];
             const text = document.getElementById('metricsLegendText');
-            if (text) text.textContent = m.name + (this.state.metric === 'costMs' ? '（毫秒）' : '');
-            // 图例色块跟当前指标颜色走，切换 tab 后颜色同步
+            if (text) {
+                if (isList) {
+                    const documented = this.documentedCalls();
+                    // 有调用但没记方法名（升级前数据）时，别写「暂无调用」自相矛盾
+                    text.textContent = documented > 0
+                        ? '共 ' + documented + ' 次调用'
+                        : (this.totalCalls() > 0 ? '暂无方法名明细' : '暂无调用');
+                } else {
+                    text.textContent = m.name + (this.state.metric === 'costMs' ? '（毫秒）' : '');
+                }
+            }
+            // 图例色块只对曲线有意义，列表模式藏起来
             const legend = document.getElementById('metricsLegend');
             const dash = legend ? legend.querySelector('.lg-metric') : null;
-            if (dash) dash.style.background = this.seriesColor(this.palette());
+            if (dash) {
+                dash.hidden = isList;
+                dash.style.background = this.seriesColor(this.palette());
+            }
+
+            const body = document.getElementById('metricsChartBody');
+            const list = document.getElementById('metricsToolList');
+            if (body) body.hidden = isList;
+            if (list) list.hidden = !isList;
+        },
+
+        /** 区间内工具调用总次数（逐日数据求和）：和指标卡同一个口径，含升级前没记方法名的老调用 */
+        totalCalls() {
+            const rows = this.state.rows || [];
+            return Math.round(rows.reduce((sum, r) => sum + (Number(r.toolCalls) || 0), 0));
+        },
+
+        /** 列表里能落到具体方法的调用次数：占比与图例按它算，行加起来正好 100% */
+        documentedCalls() {
+            const tools = this.state.tools || [];
+            return tools.reduce((sum, t) => sum + (Number(t.calls) || 0), 0);
+        },
+
+        /**
+         * 「用了哪些工具」列表：一行一个方法名，右侧是区间内调用次数，按次数倒序。
+         * 次数加起来等于指标卡里的「工具调用」总数，口径一致。
+         */
+        renderToolList() {
+            const box = document.getElementById('metricsToolList');
+            if (!box) return;
+
+            const tools = this.state.tools || [];
+            if (!tools.length) {
+                const total = this.totalCalls();
+                box.innerHTML = '<div class="metrics-tool-empty">' + (total > 0
+                    ? '这段时间有 ' + total + ' 次工具调用，但历史消息没记录方法名；此后的调用会显示在这里'
+                    : '所选区间内没有工具调用') + '</div>';
+                return;
+            }
+
+            const documented = Math.max(this.documentedCalls(), 1);
+            let html = tools.map((t, i) => {
+                const calls = Number(t.calls) || 0;
+                const share = Math.round((calls / documented) * 100);
+                return '<div class="metrics-tool-item">'
+                    + '<span class="mt-rank">' + (i + 1) + '</span>'
+                    + '<span class="mt-name">' + UI.escapeHtml(t.name) + '</span>'
+                    + '<span class="mt-share">' + share + '%</span>'
+                    + '<span class="mt-calls">' + calls + ' 次</span>'
+                    + '</div>';
+            }).join('');
+
+            // 升级前的老消息只有次数没有方法名，差额单独说明一句，别让人以为列表漏了
+            const missing = this.totalCalls() - this.documentedCalls();
+            if (missing > 0) {
+                html += '<div class="metrics-tool-note">另有 ' + missing
+                    + ' 次调用没有方法名记录（升级前的历史数据），已计入上方「工具调用」总数</div>';
+            }
+            box.innerHTML = html;
         },
 
         renderChart() {
+            this.syncChrome();
+            if (this.state.metric === 'toolCalls') {
+                this.renderToolList();
+                return;
+            }
             const canvas = document.getElementById('metricsChart');
             if (!canvas) return;
             const box = canvas.parentElement;

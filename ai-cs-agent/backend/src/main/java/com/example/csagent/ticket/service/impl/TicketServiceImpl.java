@@ -11,6 +11,8 @@ import com.example.csagent.common.PageParams;
 import com.example.csagent.common.PageResult;
 import com.example.csagent.customer.entity.Customer;
 import com.example.csagent.customer.service.CustomerService;
+import com.example.csagent.staff.entity.CsStaff;
+import com.example.csagent.staff.service.StaffService;
 import com.example.csagent.ticket.dto.TicketCreateRequest;
 import com.example.csagent.ticket.entity.Ticket;
 import com.example.csagent.ticket.enums.TicketStatus;
@@ -32,28 +34,36 @@ public class TicketServiceImpl implements TicketService {
 
     private final TicketMapper ticketMapper;
     private final CustomerService customerService;
+    private final StaffService staffService;
 
     public TicketServiceImpl(TicketMapper ticketMapper,
-                             CustomerService customerService) {
+                             CustomerService customerService,
+                             StaffService staffService) {
         this.ticketMapper = ticketMapper;
         this.customerService = customerService;
+        this.staffService = staffService;
     }
 
     @Override
-    public PageResult<Ticket> page(int pageNum, int pageSize, String status, String priority, String keyword) {
+    public PageResult<Ticket> page(int pageNum, int pageSize, String status, String priority, String keyword,
+                                   Long assigneeId, Boolean unassigned) {
         int safePageNum = PageParams.pageNum(pageNum);
         int safePageSize = PageParams.pageSize(pageSize);
 
         LambdaQueryWrapper<Ticket> wrapper = Wrappers.lambdaQuery(Ticket.class)
                 .eq(StringUtils.hasText(status), Ticket::getStatus, status)
                 .eq(StringUtils.hasText(priority), Ticket::getPriority, priority)
+                .eq(assigneeId != null, Ticket::getAssigneeId, assigneeId)
+                // 传了具体客服就不要再叠加「未指派」，否则两个条件互斥永远查不到
+                .isNull(assigneeId == null && Boolean.TRUE.equals(unassigned), Ticket::getAssigneeId)
                 .orderByDesc(Ticket::getCreatedAt);
 
         if (StringUtils.hasText(keyword)) {
             String kw = keyword.trim();
             wrapper.and(q -> q.like(Ticket::getTitle, kw)
                     .or().like(Ticket::getTicketNo, kw)
-                    .or().like(Ticket::getCustomerName, kw));
+                    .or().like(Ticket::getCustomerName, kw)
+                    .or().like(Ticket::getAssignee, kw));
         }
 
         IPage<Ticket> result = ticketMapper.selectPage(new Page<>(safePageNum, safePageSize), wrapper);
@@ -86,8 +96,18 @@ public class TicketServiceImpl implements TicketService {
         ticket.setContent(request.content().trim());
         ticket.setCategory(normalize(Dicts.TICKET_CATEGORY, request.category(), "OTHER"));
         ticket.setPriority(normalize(Dicts.TICKET_PRIORITY, request.priority(), "MEDIUM"));
-        ticket.setStatus(TicketStatus.PENDING.name());
-        ticket.setAssignee(StringUtils.hasText(request.assignee()) ? request.assignee() : null);
+
+        // 建单时就能指派：选了客服就一并进处理中，否则留在待处理池里等分配
+        if (request.assigneeId() != null) {
+            CsStaff staff = staffService.requireEnabled(request.assigneeId());
+            ticket.setAssignee(Dicts.label(Dicts.STAFF_ROLE, staff.getRole()) + "-" + staff.getName());
+            ticket.setAssigneeId(staff.getId());
+            ticket.setStatus(TicketStatus.PROCESSING.name());
+        } else {
+            ticket.setAssignee(StringUtils.hasText(request.assignee()) ? request.assignee().trim() : null);
+            ticket.setStatus(StringUtils.hasText(request.assignee())
+                    ? TicketStatus.PROCESSING.name() : TicketStatus.PENDING.name());
+        }
         ticketMapper.insert(ticket);
         return ticketMapper.selectById(ticket.getId());
     }
@@ -110,15 +130,35 @@ public class TicketServiceImpl implements TicketService {
         return require(id);
     }
 
+    /**
+     * 指派处理人。
+     *
+     * <p>两种入口：客服账户（staffId，前端下拉）与自由文本（assignee，脚本/老调用方）。
+     * 账户入口会校验在岗并写姓名快照，之后这个人停用了，工单上仍看得到当时是谁。
+     */
     @Override
-    public Ticket assign(Long id, String assignee) {
+    public Ticket assign(Long id, Long staffId, String assignee) {
         Ticket ticket = require(id);
         if (TicketStatus.CLOSED.name().equals(ticket.getStatus())) {
             throw new BizException(ErrorCode.CONFLICT, "已关闭的工单不能指派");
         }
+
+        String name;
+        Long targetStaffId = null;
+        if (staffId != null) {
+            CsStaff staff = staffService.requireEnabled(staffId);
+            name = Dicts.label(Dicts.STAFF_ROLE, staff.getRole()) + "-" + staff.getName();
+            targetStaffId = staff.getId();
+        } else if (StringUtils.hasText(assignee)) {
+            name = assignee.trim();
+        } else {
+            throw new BizException(ErrorCode.BAD_REQUEST, "请选择要指派的客服");
+        }
+
         Ticket update = new Ticket();
         update.setId(id);
-        update.setAssignee(assignee.trim());
+        update.setAssignee(name);
+        update.setAssigneeId(targetStaffId);
         // 指派后自动进入处理中，省去客服再点一次
         if (TicketStatus.PENDING.name().equals(ticket.getStatus())) {
             update.setStatus(TicketStatus.PROCESSING.name());
@@ -128,16 +168,26 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
-    public TicketStatsVO stats() {
-        long pending = count(Wrappers.lambdaQuery(Ticket.class).eq(Ticket::getStatus, TicketStatus.PENDING.name()));
-        long processing = count(Wrappers.lambdaQuery(Ticket.class).eq(Ticket::getStatus, TicketStatus.PROCESSING.name()));
-        long resolved = count(Wrappers.lambdaQuery(Ticket.class).eq(Ticket::getStatus, TicketStatus.RESOLVED.name()));
-        long closed = count(Wrappers.lambdaQuery(Ticket.class).eq(Ticket::getStatus, TicketStatus.CLOSED.name()));
-        long urgent = count(Wrappers.lambdaQuery(Ticket.class)
+    public TicketStatsVO stats(Long assigneeId, Boolean unassigned) {
+        long pending = count(statusWrapper(TicketStatus.PENDING, assigneeId, unassigned));
+        long processing = count(statusWrapper(TicketStatus.PROCESSING, assigneeId, unassigned));
+        long resolved = count(statusWrapper(TicketStatus.RESOLVED, assigneeId, unassigned));
+        long closed = count(statusWrapper(TicketStatus.CLOSED, assigneeId, unassigned));
+        long urgent = count(assigneeWrapper(assigneeId, unassigned)
                 .eq(Ticket::getPriority, "URGENT")
                 .ne(Ticket::getStatus, TicketStatus.CLOSED.name()));
-        long total = ticketMapper.selectCount(Wrappers.lambdaQuery(Ticket.class));
+        long total = count(assigneeWrapper(assigneeId, unassigned));
         return new TicketStatsVO(total, pending, processing, resolved, closed, urgent);
+    }
+
+    private LambdaQueryWrapper<Ticket> assigneeWrapper(Long assigneeId, Boolean unassigned) {
+        return Wrappers.lambdaQuery(Ticket.class)
+                .eq(assigneeId != null, Ticket::getAssigneeId, assigneeId)
+                .isNull(assigneeId == null && Boolean.TRUE.equals(unassigned), Ticket::getAssigneeId);
+    }
+
+    private LambdaQueryWrapper<Ticket> statusWrapper(TicketStatus status, Long assigneeId, Boolean unassigned) {
+        return assigneeWrapper(assigneeId, unassigned).eq(Ticket::getStatus, status.name());
     }
 
     private long count(LambdaQueryWrapper<Ticket> wrapper) {

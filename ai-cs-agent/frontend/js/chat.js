@@ -45,7 +45,8 @@
                 customerSub: document.getElementById('customerSub'),
                 convCount: document.getElementById('convCount'),
                 counter: document.getElementById('charCounter'),
-                clearAllSessionsBtn: document.getElementById('clearAllSessionsBtn')
+                clearAllSessionsBtn: document.getElementById('clearAllSessionsBtn'),
+                modelSwitch: document.getElementById('modelSwitch')
             };
 
             this.el.sendBtn.addEventListener('click', () => this.send());
@@ -64,6 +65,9 @@
             this.bindModeSwitch();
             this.bindHeaderActions();
             this.renderAdvisorMode();
+            if (window.Settings && typeof Settings.fillComposerSelect === 'function') {
+                Settings.fillComposerSelect();
+            }
 
             document.getElementById('newChatBtn').addEventListener('click', () => this.newChat());
             if (this.el.clearAllSessionsBtn) {
@@ -125,14 +129,18 @@
         renderMode() {
             const box = this.el.modeSwitch;
             if (!box) return;
+            box.dataset.active = this.state.mode;
             box.querySelectorAll('button[data-mode]').forEach((b) => {
-                b.classList.toggle('active', b.dataset.mode === this.state.mode);
+                const on = b.dataset.mode === this.state.mode;
+                b.classList.toggle('active', on);
+                b.setAttribute('aria-pressed', on ? 'true' : 'false');
             });
         },
 
         setModeDisabled(disabled) {
             const box = this.el.modeSwitch;
             if (!box) return;
+            box.classList.toggle('is-disabled', !!disabled);
             box.querySelectorAll('button').forEach((b) => { b.disabled = disabled; });
         },
 
@@ -370,7 +378,7 @@
                 item.addEventListener('click', () => this.openConversation(conv.conversationId));
                 item.querySelector('.conv-del').addEventListener('click', async (e) => {
                     e.stopPropagation();
-                    const ok = await UI.confirmDialog('删除会话', '会同时清除数据库里的消息和模型的上下文记忆，确定删除吗？', '删除');
+                    const ok = await UI.confirmDialog('删除会话', '删除后，会话将从你的记录中删除，且无法恢复', '删除');
                     if (!ok) return;
                     try {
                         await Api.deleteConversation(conv.conversationId);
@@ -454,6 +462,18 @@
             if (empty) empty.remove();
         },
 
+        aiAvatarSvg() {
+            return '<svg class="avatar-bot" viewBox="0 0 20 20" aria-hidden="true">'
+                + '<path d="M10 2.4v2.2"/>'
+                + '<circle cx="10" cy="2.2" r=".85"/>'
+                + '<rect x="4.1" y="4.8" width="11.8" height="10.4" rx="3.1"/>'
+                + '<circle cx="7.6" cy="9.6" r="1.05"/>'
+                + '<circle cx="12.4" cy="9.6" r="1.05"/>'
+                + '<path d="M7.7 13h4.6"/>'
+                + '<path d="M4.1 9.4H2.6M17.4 9.4h-1.5"/>'
+                + '</svg>';
+        },
+
         appendUserBubble(text) {
             this.hideEmpty();
             const wrap = document.createElement('div');
@@ -469,10 +489,10 @@
             this.hideEmpty();
             const wrap = document.createElement('div');
             wrap.className = 'msg msg-ai';
-            wrap.innerHTML = '<div class="avatar">A</div>'
-                + '<div class="msg-body"><div class="tool-chips"></div>'
+            wrap.innerHTML = '<div class="avatar" aria-hidden="true">' + Chat.aiAvatarSvg() + '</div>'
+                + '<div class="msg-body">'
                 + '<div class="bubble"></div>'
-                + '<div class="msg-meta">' + (costMs != null ? '历史消息 · ' + costMs + ' ms' : '历史消息') + '</div></div>';
+                + '</div></div>';
             wrap.querySelector('.bubble').textContent = text;
             this.el.messages.appendChild(wrap);
             this.scrollToBottom();
@@ -481,37 +501,26 @@
         /** 创建一条「正在生成」的 AI 消息，返回操作句柄 */
         createStreamingBubble(mode, advisor) {
             this.hideEmpty();
-            const modeName = advisor ? '导购' : (mode === 'sync' ? '同步' : '流式');
             const wrap = document.createElement('div');
             wrap.className = 'msg msg-ai';
-            wrap.innerHTML = '<div class="avatar">A</div>'
+            wrap.innerHTML = '<div class="avatar" aria-hidden="true">' + Chat.aiAvatarSvg() + '</div>'
                 + '<div class="msg-body">'
-                + '  <div class="tool-chips"></div>'
                 + '  <div class="bubble"><span class="typing"><i></i><i></i><i></i></span></div>'
-                + '  <div class="msg-meta">' + modeName + '请求中…</div>'
                 + '</div>';
             this.el.messages.appendChild(wrap);
             this.scrollToBottom();
 
             const bubble = wrap.querySelector('.bubble');
-            const chips = wrap.querySelector('.tool-chips');
-            const meta = wrap.querySelector('.msg-meta');
             let textNode = null;
             let caret = null;
             let started = false;
-            let length = 0;
             let hasCard = false;
-            const tools = [];
 
             return {
-                addTool(trace) {
-                    tools.push(trace);
-                    const chip = document.createElement('span');
-                    chip.className = 'tool-chip';
-                    chip.innerHTML = '<span class="ok">✓</span>' + UI.escapeHtml(trace.tool)
-                        + ' <span style="opacity:.6">' + trace.costMs + 'ms</span>';
-                    chips.appendChild(chip);
-                    if (!started) meta.textContent = modeName + ' · 调用工具中…';
+                addTool() {
+                    // 工具轨迹不再挂在气泡下方，只累加计数并刷新右侧指标
+                    Chat.state.toolCount += 1;
+                    Chat.updateStats(Chat.state.toolCount, null, null);
                 },
                 /** 导购结构化结果：卡片挂在气泡下方，文字摘要仍然走 appendText */
                 setAdvisor(payload) {
@@ -519,7 +528,7 @@
                     if (!box) return;
                     hasCard = true;
                     wrap.classList.add('msg-advisor');
-                    wrap.querySelector('.msg-body').insertBefore(box, meta);
+                    wrap.querySelector('.msg-body').appendChild(box);
                     if (!started) bubble.innerHTML = '';
                     Chat.scrollToBottom();
                 },
@@ -534,7 +543,6 @@
                         bubble.appendChild(caret);
                     }
                     textNode.nodeValue += chunk;
-                    length += chunk.length;
                     Chat.scrollToBottom();
                 },
                 finish(costMs, chars, note) {
@@ -544,15 +552,11 @@
                         if (hasCard) bubble.remove();
                         else bubble.textContent = '（模型没有返回内容）';
                     }
-                    meta.textContent = [modeName, note, costMs != null ? costMs + ' ms' : null,
-                        tools.length ? tools.length + ' 次工具调用' : null,
-                        (chars || length) + ' 字'].filter(Boolean).join(' · ');
                     Chat.scrollToBottom();
                 },
                 fail(message) {
                     if (caret) caret.remove();
                     bubble.innerHTML = '<span style="color:#b42318">⚠ ' + UI.escapeHtml(message) + '</span>';
-                    meta.textContent = '调用失败';
                     Chat.scrollToBottom();
                 }
             };
@@ -586,6 +590,10 @@
             this.setStopVisible(mode === 'stream');   // 只有流式能中途停
             this.clearTraces();
 
+            const preferred = window.Settings && Settings.preferredAgent
+                ? Settings.preferredAgent()
+                : null;
+
             const payload = {
                 customerId: this.state.customerId,
                 conversationId: this.state.conversationId,
@@ -595,7 +603,10 @@
             if (opt.productId) payload.productId = Number(opt.productId);
 
             try {
-                if (mode === 'sync') {
+                // 指定了智能体 → 走 /api/agent/invoke（无 SSE，统一按同步渲染）
+                if (preferred) {
+                    await this.sendViaAgent(text, preferred, node);
+                } else if (mode === 'sync') {
                     await this.sendSync(payload, node);
                 } else {
                     await this.sendStream(payload, node);
@@ -647,9 +658,7 @@
                         this.setConvHint(d.conversationId);
                     },
                     tool: (d) => {
-                        this.state.toolCount += 1;
                         node.addTool(d);
-                        this.updateStats(this.state.toolCount, null, null);
                     },
                     advisor: (d) => node.setAdvisor(d),
                     delta: (d) => node.appendText(d.content || ''),
@@ -681,7 +690,6 @@
 
             const answer = reply.answer || '';
             (reply.toolTraces || []).forEach((trace) => {
-                this.state.toolCount += 1;
                 node.addTool(trace);
             });
 
@@ -690,6 +698,55 @@
             node.finish(reply.costMs, answer.length);
             this.updateStats(this.state.toolCount, reply.costMs, answer.length, reply.usage);
             this.loadConversations();
+        },
+
+        /**
+         * 指定智能体：POST /api/agent/invoke
+         * 不走会话落库流，答案仍画在同一条气泡里；steps 当工具轨迹展示。
+         */
+        async sendViaAgent(text, preferredAgent, node) {
+            const reply = await Api.agentInvoke({
+                input: text,
+                sessionId: this.state.conversationId || undefined,
+                preferredAgent: preferredAgent,
+                context: {
+                    customerId: this.state.customerId,
+                    channel: 'web'
+                }
+            });
+
+            if (!reply || reply.success === false) {
+                const msg = (reply && (reply.errorMessage || reply.answer)) || '智能体调用失败';
+                throw new Error(msg);
+            }
+
+            const answer = reply.answer || '';
+            (reply.steps || []).forEach((step) => {
+                node.addTool({
+                    name: step.name || step.step || preferredAgent,
+                    status: step.status || 'OK',
+                    detail: step.detail || step.message || ''
+                });
+            });
+
+            if (reply.agentId || reply.agentName) {
+                node.addTool({
+                    name: 'route',
+                    status: 'OK',
+                    detail: (reply.agentName || reply.agentId)
+                        + (reply.route && reply.route.reason ? ' · ' + reply.route.reason : '')
+                });
+            }
+
+            node.appendText(answer);
+            node.finish(reply.costMs || 0, answer.length);
+            this.updateStats(this.state.toolCount, reply.costMs || 0, answer.length, null);
+        },
+
+        onAgentChanged() {
+            if (window.Settings && typeof Settings.fillComposerSelect === 'function') {
+                Settings.fillComposerSelect();
+            }
         },
 
         setSendDisabled(disabled) {
@@ -706,9 +763,9 @@
         },
 
         updateStats(tools, cost, chars, usage) {
-            if (tools != null) this.el.statToolCount.textContent = tools;
-            if (cost != null) this.el.statCost.textContent = cost + ' ms';
-            if (chars != null) this.el.statChars.textContent = chars;
+            if (tools != null && this.el.statToolCount) this.el.statToolCount.textContent = tools;
+            if (cost != null && this.el.statCost) this.el.statCost.textContent = cost + ' ms';
+            if (chars != null && this.el.statChars) this.el.statChars.textContent = chars;
             if (this.el.statTokens) {
                 // 模型没返回 usage 时显示 —，别显示 0 让人以为免费
                 this.el.statTokens.textContent = usage ? usage.totalTokens : '—';

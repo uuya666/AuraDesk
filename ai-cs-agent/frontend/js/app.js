@@ -4,7 +4,7 @@
 (function () {
     // 视图标题写在各自的页面里（对话页的标题是「当前会话主题」，由 chat.js 维护），
     // 这里只保留一份合法视图名，用于 #tickets 这类深链校验。
-    const VIEWS = ['chat', 'tickets', 'knowledge', 'prompts', 'orders', 'sales', 'products', 'categories', 'users'];
+    const VIEWS = ['chat', 'tickets', 'staff', 'admins', 'knowledge', 'prompts', 'orders', 'sales', 'products', 'categories', 'users', 'settings', 'theme', 'feedback', 'feedback-admin', 'oplogs', 'loginlogs'];
 
     // 智能导购已并入首页 AI，旧的 #advisor 深链直接落到对话页，不让书签变成死链
     const LEGACY_VIEWS = { advisor: 'chat' };
@@ -39,6 +39,16 @@
             Store.customers = [];
         }
 
+        // 客服账户：工单指派下拉与工作台都依赖，先于各页面初始化载入
+        try {
+            const staff = await Promise.all([Api.staffList({}), Api.staffOptions()]);
+            Store.staff = staff[0] || [];
+            Store.staffOptions = staff[1] || [];
+        } catch (e) {
+            Store.staff = [];
+            Store.staffOptions = [];
+        }
+
         renderCurrentCustomer();
         Tickets.fillFilters();
         Knowledge.fillFilters();
@@ -50,6 +60,8 @@
         Chat.init();
         ChatMetrics.init();
         Tickets.init();
+        Staff.init();
+        Admin.init();
         Knowledge.init();
         Prompts.init();
         Orders.init();
@@ -57,6 +69,12 @@
         Products.init();
         Categories.init();
         Users.init();
+        Settings.init();
+        Theme.init();
+        FeedbackPage.init();
+        FeedbackAdmin.init();
+        OpLog.init();
+        LoginLog.init();
         bindNav();
 
         // 4. 当前用户 = 登录人，不再由前端挑一个「第一个启用用户」当上下文
@@ -125,7 +143,7 @@
     }
 
     /* ---------------- 左侧导航 ----------------
-       一级入口（AI / 商品与订单）点击展开右侧子菜单，对话页不做收纳。
+       一级入口（AI / 管理）点击展开右侧子菜单，对话页不做收纳。
        用 click 而不是 hover：鼠标路过就弹层在窄栏里很难受。 */
     function bindNav() {
         document.querySelectorAll('.rail [data-view]').forEach((btn) => {
@@ -196,6 +214,8 @@
         });
 
         if (view === 'tickets') Tickets.load();
+        if (view === 'staff') Staff.load();
+        if (view === 'admins') Admin.load();
         if (view === 'knowledge') Knowledge.load();
         if (view === 'prompts') Prompts.loadScenes().then(() => Prompts.load());
         if (view === 'orders') Orders.load();
@@ -203,6 +223,12 @@
         if (view === 'products') Products.load();
         if (view === 'categories') Categories.load();
         if (view === 'users') Users.load();
+        if (view === 'settings') Settings.load();
+        if (view === 'theme') Theme.load();
+        if (view === 'feedback') FeedbackPage.loadMine();
+        if (view === 'feedback-admin') FeedbackAdmin.load();
+        if (view === 'oplogs') OpLog.load();
+        if (view === 'loginlogs') LoginLog.load();
         if (view === 'chat') document.getElementById('messageInput').focus();
     }
 
@@ -224,7 +250,7 @@
             if (sysText) sysText.textContent = up ? 'SYSTEM ONLINE' : 'SYSTEM DEGRADED';
         } catch (e) {
             dot.className = 'dot down';
-            note.textContent = '无法连接后端，请确认 8080 端口已启动';
+            note.textContent = '无法连接后端，请确认服务已启动（默认端口 8082）';
             note.title = e.message;
             if (sysText) sysText.textContent = 'SYSTEM OFFLINE';
         }
@@ -290,7 +316,7 @@
         renderCurrentCustomer();
     }
 
-    window.App = { reloadCustomers, refreshCurrentUser };
+    window.App = { reloadCustomers, refreshCurrentUser, go: activate };
 
     document.addEventListener('DOMContentLoaded', boot);
 })();

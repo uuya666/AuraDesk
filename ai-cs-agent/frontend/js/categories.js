@@ -183,21 +183,19 @@
 
             const html = ''
                 + '<div class="form-row"><label>分类名称</label>'
-                + '  <input id="cfName" class="input" maxlength="50" placeholder="例如 全自动咖啡机" value="'
+                + '  <input id="cfName" class="input" maxlength="50" value="'
                 + UI.escapeHtml(isEdit ? item.name : '') + '"></div>'
                 + '<div class="form-row"><label>上级分类</label>'
                 + '  <select id="cfParent" class="select">'
-                + '    <option value="0">无（作为一级分类）</option>' + parentOptions
-                + '  </select>'
-                + '  <span class="form-hint">层级不限，可以一直往下挂；改上级时不能选自己或自己的子分类</span></div>'
+                + '    <option value="0">无</option>' + parentOptions
+                + '  </select></div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>排序号</label>'
                 + '    <input id="cfSort" class="input" type="number" step="1" value="'
                 + (isEdit ? (item.sortNo == null ? 0 : item.sortNo) : 0) + '"></div>'
                 + '  <div class="form-row"><label>状态</label><select id="cfEnabled" class="select">'
                 + '    <option value="1">启用</option><option value="0">停用</option></select></div>'
-                + '</div>'
-                + '<span class="form-hint">停用前需要先把该分类（含子分类）下的在售商品全部下架</span>';
+                + '</div>';
 
             UI.Modal.open({
                 title: isEdit ? '编辑分类 · ' + (item.pathName || item.name) : '新增分类',

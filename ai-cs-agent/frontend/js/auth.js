@@ -26,6 +26,9 @@
     /** 登录方式：PHONE 手机号 / ACCOUNT 账号 */
     let loginType = 'PHONE';
 
+    /** 注册页短信重发倒计时定时器 */
+    let smsCountdownTimer = null;
+
     /** 手机号规则：11 位、1 开头、第二位 3~9 */
     const PHONE_RE = /^1[3-9]\d{9}$/;
 
@@ -72,14 +75,14 @@
         return null;
     }
 
-    /** 账号逐项校验（注册用），选填时传空串应提前跳过 */
+    /** 用户名/账号逐项校验；选填时传空串应提前跳过 */
     function accountProblem(raw) {
         const value = (raw || '').trim();
-        if (!value) return '请输入账号';
-        if (!/^[A-Za-z]/.test(value)) return '账号需以字母开头';
-        if (value.length < 4) return '账号至少 4 位，当前 ' + value.length + ' 位';
-        if (value.length > 20) return '账号最多 20 位';
-        if (!/^[A-Za-z0-9_]+$/.test(value)) return '账号只能包含字母、数字或下划线，不能有空格或中文';
+        if (!value) return '请输入用户名';
+        if (!/^[A-Za-z]/.test(value)) return '用户名需以字母开头';
+        if (value.length < 4) return '用户名至少 4 位，当前 ' + value.length + ' 位';
+        if (value.length > 20) return '用户名最多 20 位';
+        if (!/^[A-Za-z0-9_]+$/.test(value)) return '用户名只能包含字母、数字或下划线，不能有空格或中文';
         return null;
     }
 
@@ -111,7 +114,8 @@
             input.type = phoneMode ? 'tel' : 'text';
             input.setAttribute('inputmode', phoneMode ? 'numeric' : 'text');
             input.maxLength = phoneMode ? 11 : 20;
-            input.placeholder = phoneMode ? '请输入 11 位手机号' : '请输入登录账号';
+            // 浮动标签依赖空格 placeholder，提示文案改写在 label 上
+            input.placeholder = ' ';
             markInvalid(input, false);
         }
         setError('', 'login');
@@ -131,11 +135,14 @@
         });
 
         clearErrors();
+        if (mode === 'login') {
+            refreshCaptcha();
+        }
 
         setTimeout(() => {
             let target;
             if (mode === 'register') {
-                target = el('registerName').value ? el('registerPhone') : el('registerName');
+                target = el('registerAccount');
             } else {
                 target = el('loginAccount').value ? el('loginPassword') : el('loginAccount');
             }
@@ -162,22 +169,49 @@
         }
         const password = el('loginPassword');
         if (password) password.value = '';
+        const captcha = el('loginCaptcha');
+        if (captcha) captcha.value = '';
         setError(message || '');
+        // setMode('login') 里已经刷过验证码，这里不再重复请求
         setTimeout(() => {
             const target = account && account.value ? password : account;
             if (target) target.focus();
         }, 60);
     }
 
+    /** 拉取并展示图形验证码；点图可刷新，失败时清空图片避免展示过期码 */
+    async function refreshCaptcha() {
+        const btn = el('loginCaptchaBtn');
+        const img = el('loginCaptchaImg');
+        const input = el('loginCaptcha');
+        if (!img) return;
+        if (btn) btn.classList.add('is-loading');
+        try {
+            const data = await Api.captcha();
+            if (data && data.imageBase64) {
+                img.src = 'data:image/png;base64,' + data.imageBase64;
+            }
+            if (input) input.value = '';
+        } catch (e) {
+            img.removeAttribute('src');
+            setError(e.message || '验证码加载失败，请点击重试', 'login');
+        } finally {
+            if (btn) btn.classList.remove('is-loading');
+        }
+    }
+
     function hideLayer() {
         const layer = el('loginLayer');
         if (layer) layer.classList.remove('open');
         clearErrors();
-        // 注册模式下的口令不留在 DOM 里
+        // 注册模式下的口令 / 短信码不留在 DOM 里
         const registerPassword = el('registerPassword');
         const registerConfirm = el('registerConfirm');
+        const registerSms = el('registerSmsCode');
         if (registerPassword) registerPassword.value = '';
         if (registerConfirm) registerConfirm.value = '';
+        if (registerSms) registerSms.value = '';
+        stopSmsCountdown();
     }
 
     /** 登录 / 注册成功后的共同收尾：记住账号、关层、把控制权交回 boot() */
@@ -201,6 +235,8 @@
         const input = el('loginAccount');
         const account = input.value.trim();
         const password = el('loginPassword').value;
+        const captchaInput = el('loginCaptcha');
+        const captcha = captchaInput ? captchaInput.value.trim() : '';
 
         // 手机号方式才做格式校验：账号是老用户自定的，登录时不该因为格式细节被挡住
         if (loginType === 'PHONE') {
@@ -222,38 +258,117 @@
             el('loginPassword').focus();
             return;
         }
+        if (!captcha) {
+            markInvalid(captchaInput, true);
+            setError('请输入验证码', 'login');
+            if (captchaInput) captchaInput.focus();
+            return;
+        }
 
         setBusy(true, 'login');
         try {
-            user = await Api.login(account, password, loginType);
+            user = await Api.login(account, password, captcha, loginType);
             afterAuthed(account);
         } catch (e) {
             setError(e.message || '登录失败，请稍后重试', 'login');
+            // 验证码一次一码：失败后必须换新图（含口令错误 / 冷静期）
+            refreshCaptcha();
+            if (captchaInput) {
+                captchaInput.value = '';
+                captchaInput.focus();
+            }
         } finally {
             setBusy(false, 'login');
         }
     }
 
+    function stopSmsCountdown() {
+        if (smsCountdownTimer) {
+            clearInterval(smsCountdownTimer);
+            smsCountdownTimer = null;
+        }
+        const btn = el('registerSmsBtn');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = '获取验证码';
+        }
+    }
+
+    function startSmsCountdown(seconds) {
+        const btn = el('registerSmsBtn');
+        if (!btn) return;
+        stopSmsCountdown();
+        let left = Math.max(1, seconds | 0);
+        btn.disabled = true;
+        btn.textContent = left + 's 后重发';
+        smsCountdownTimer = setInterval(() => {
+            left -= 1;
+            if (left <= 0) {
+                stopSmsCountdown();
+                return;
+            }
+            btn.textContent = left + 's 后重发';
+        }, 1000);
+    }
+
+    /** 注册：向手机号发送短信验证码 */
+    async function sendRegisterSms() {
+        const phoneInput = el('registerPhone');
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const phoneIssue = phoneProblem(phone);
+        if (phoneIssue) {
+            markInvalid(phoneInput, true);
+            setError(phoneIssue, 'register');
+            if (phoneInput) phoneInput.focus();
+            return;
+        }
+
+        const btn = el('registerSmsBtn');
+        if (btn) btn.disabled = true;
+        setError('', 'register');
+        try {
+            const data = await Api.sendSms(phone, 'REGISTER');
+            const wait = (data && data.resendAfterSeconds) || 60;
+            startSmsCountdown(wait);
+            const codeInput = el('registerSmsCode');
+            // 开发模式服务端回传 debugCode：自动填入并 toast，免去翻日志
+            if (data && data.debugCode) {
+                if (codeInput) codeInput.value = data.debugCode;
+                if (window.UI && UI.toast) {
+                    UI.toast('验证码已发送：' + data.debugCode, 'success');
+                }
+            } else if (window.UI && UI.toast) {
+                UI.toast('验证码已发送，请查收短信', 'success');
+            }
+            if (codeInput) codeInput.focus();
+        } catch (e) {
+            if (btn) btn.disabled = false;
+            setError(e.message || '验证码发送失败', 'register');
+        }
+    }
+
     async function submitRegister() {
-        const name = el('registerName').value.trim();
         const phoneInput = el('registerPhone');
         const phone = phoneInput.value.trim();
+        const smsInput = el('registerSmsCode');
+        const smsCode = smsInput ? smsInput.value.trim() : '';
         const accountInput = el('registerAccount');
         const loginAccount = accountInput.value.trim();
         const password = el('registerPassword').value;
         const confirmPassword = el('registerConfirm').value;
 
         // 前端先兜一遍，减少无意义的往返；服务端仍会独立校验同一套规则
-        if (!name) {
-            setError('请输入姓名', 'register');
-            el('registerName').focus();
-            return;
-        }
         const phoneIssue = phoneProblem(phone);
         if (phoneIssue) {
             markInvalid(phoneInput, true);
             setError(phoneIssue, 'register');
             phoneInput.focus();
+            return;
+        }
+        if (!smsCode) {
+            markInvalid(smsInput, true);
+            setError('请输入短信验证码', 'register');
+            if (smsInput) smsInput.focus();
             return;
         }
         if (loginAccount) {
@@ -278,11 +393,17 @@
 
         setBusy(true, 'register');
         try {
-            user = await Api.register({ name, phone, account: loginAccount, password, confirmPassword });
+            user = await Api.register({
+                phone, account: loginAccount, password, confirmPassword, smsCode
+            });
             // 账号留空时服务端会返回自动生成的账号，优先用返回值记忆，便于下次直接登录
             afterAuthed((user && user.account) || loginAccount || phone);
         } catch (e) {
             setError(e.message || '注册失败，请稍后重试', 'register');
+            if (smsInput) {
+                smsInput.value = '';
+                smsInput.focus();
+            }
         } finally {
             setBusy(false, 'register');
         }
@@ -465,14 +586,13 @@
             + '  </button>'
             + '  <div class="profile-head-meta">'
             + '    <button class="btn-line" id="pfUploadBtn" type="button">更换头像</button>'
-            + '    <p class="profile-tip">支持 JPG / PNG / WebP，单张不超过 2MB；不上传则显示姓氏首字。</p>'
             + '    <input id="pfFile" type="file" accept="image/jpeg,image/png,image/webp" hidden>'
             + '  </div>'
             + '</div>'
             + '<div class="form-row"><label>姓名</label><input id="pfName" class="input" maxlength="50" value="'
             + escapeAttr(user.name || '') + '"></div>'
             + '<div class="form-row"><label>账号</label><input id="pfAccount" class="input" maxlength="20"'
-            + ' placeholder="选填，4~20 位字母开头，可用来登录" value="' + escapeAttr(user.account || '') + '"></div>'
+            + ' value="' + escapeAttr(user.account || '') + '"></div>'
             + '<div class="form-row"><label>手机号（不可修改）</label>'
             + '<input id="pfPhone" class="input" value="' + escapeAttr(user.phone || '') + '" readonly></div>';
 
@@ -525,6 +645,12 @@
         bindPhoneBlur('loginAccount', 'login');
         bindPhoneBlur('registerPhone', 'register');
         bindAccountBlur();
+
+        const captchaBtn = el('loginCaptchaBtn');
+        if (captchaBtn) captchaBtn.addEventListener('click', () => refreshCaptcha());
+
+        const smsBtn = el('registerSmsBtn');
+        if (smsBtn) smsBtn.addEventListener('click', () => sendRegisterSms());
 
         const avatar = el('avatarBtn');
         if (avatar) avatar.addEventListener('click', openProfile);

@@ -13,7 +13,8 @@ import jakarta.validation.constraints.Size;
  * @param category       分类，不传默认 OTHER；取值 ORDER / LOGISTICS / REFUND / PRODUCT / OTHER
  * @param priority       优先级，不传默认 MEDIUM；取值 LOW / MEDIUM / HIGH / URGENT
  * @param conversationId 来源会话ID，可空
- * @param assignee       处理人，可空
+ * @param assignee       处理人姓名，可空（脚本/老调用方）
+ * @param assigneeId     处理人客服账户ID，可空；传了会校验在岗并写入姓名快照
  */
 public record TicketCreateRequest(
 
@@ -36,6 +37,8 @@ public record TicketCreateRequest(
         String conversationId,
 
         @Size(max = 50, message = "assignee 长度不能超过 50 个字符")
-        String assignee
+        String assignee,
+
+        Long assigneeId
 ) {
 }

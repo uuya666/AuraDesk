@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.system.ApplicationHome;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.ViewControllerRegistry;
@@ -19,6 +20,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 跨域与前端页面托管：开发读 {@code ../frontend}，打包后读 {@code classpath:/static/}。
@@ -88,7 +90,11 @@ public class WebConfig implements WebMvcConfigurer {
 
         if (frontendPath != null) {
             registry.addResourceHandler("/**")
-                    .addResourceLocations(frontendPath.toUri().toString(), CLASSPATH_STATIC);
+                    .addResourceLocations(frontendPath.toUri().toString(), CLASSPATH_STATIC)
+                    // 开发模式禁用缓存：js/css 改完刷新即生效。
+                    // 否则浏览器会拿着旧的 app.js 继续跑（index.html 里 ?v= 忘了改就会踩这个坑），
+                    // 表现成「页面有新菜单但没有数据」，很像后端问题。
+                    .setCacheControl(CacheControl.noStore().mustRevalidate());
         } else if (indexAvailable) {
             registry.addResourceHandler("/**").addResourceLocations(CLASSPATH_STATIC);
         }
@@ -122,6 +128,38 @@ public class WebConfig implements WebMvcConfigurer {
                     return dir;
                 }
             }
+            // 再往下探一层：IDE 把工作目录设成仓库根时，前端在 <子模块>/frontend，
+            // 只扫直接子目录，不做全盘遍历（IDE 直接 Run 走的正是这种情形）
+            Path nested = findChildFrontend(base);
+            if (nested != null) {
+                return nested;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 在 {@code base} 的直接子目录里找 {@code <子目录>/frontend/index.html}。
+     *
+     * <p>只扫一层：每个子目录最多两次 stat，代价可以忽略；目的是覆盖
+     * 「工作目录是仓库根 → 前端在 ai-cs-agent/frontend」这种 IDE 默认布局。
+     */
+    private Path findChildFrontend(Path base) {
+        if (base == null || base.getParent() == null) {
+            return null;   // 文件系统根不扫
+        }
+        try (Stream<Path> children = Files.list(base)) {
+            for (Path child : (Iterable<Path>) children::iterator) {
+                if (!Files.isDirectory(child)) {
+                    continue;
+                }
+                Path dir = child.resolve("frontend");
+                if (hasIndex(dir)) {
+                    return dir;
+                }
+            }
+        } catch (Exception e) {
+            log.debug("扫描子目录失败 {}: {}", base, e.getMessage());
         }
         return null;
     }

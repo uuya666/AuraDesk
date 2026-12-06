@@ -168,13 +168,13 @@
 
             const html = ''
                 + '<div class="form-row"><label>商品名称</label>'
-                + '  <input id="pfName" class="input" maxlength="120" placeholder="例如 智能咖啡机 Pro K3" value="'
+                + '  <input id="pfName" class="input" maxlength="120" value="'
                 + UI.escapeHtml(isEdit ? item.name : '') + '"></div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>所属分类</label><select id="pfCategory" class="select">'
                 + categoryOptions + '</select></div>'
                 + '  <div class="form-row"><label>计量单位</label>'
-                + '    <input id="pfUnit" class="input" maxlength="10" placeholder="件 / 台 / 只" value="'
+                + '    <input id="pfUnit" class="input" maxlength="10" value="'
                 + UI.escapeHtml(isEdit ? (item.unit || '件') : '件') + '"></div>'
                 + '</div>'
                 + '<div class="form-grid">'
@@ -188,7 +188,7 @@
                 + '<div class="form-row"><label>状态</label><select id="pfStatus" class="select">'
                 + UI.dictOptions('productStatus') + '</select></div>'
                 + '<div class="form-row"><label>商品描述</label>'
-                + '  <textarea id="pfDesc" maxlength="500" style="min-height:90px" placeholder="卖点、规格，客服回答商品问题时也会参考">'
+                + '  <textarea id="pfDesc" maxlength="500" style="min-height:90px">'
                 + UI.escapeHtml(isEdit ? (item.description || '') : '') + '</textarea></div>';
 
             UI.Modal.open({

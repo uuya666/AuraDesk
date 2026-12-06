@@ -27,6 +27,8 @@ public class AuthConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                         "/api/auth/register",
                         "/api/auth/login",
+                        "/api/auth/captcha",
+                        "/api/auth/sms/send",
                         "/api/auth/logout",
                         "/api/auth/me");
     }

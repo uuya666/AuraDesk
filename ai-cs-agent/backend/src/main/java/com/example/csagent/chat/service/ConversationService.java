@@ -31,6 +31,14 @@ public interface ConversationService {
     void saveMessage(String conversationId, String role, String content, String traceId,
                      Integer costMs, TokenUsageVO usage, int toolCalls);
 
+    /**
+     * 落库一条消息，并带上本轮调用过的工具方法名（「工具调用」列表的数据源）。
+     *
+     * @param toolNames 方法名按调用顺序、英文逗号拼接（重复调用保留）；没有工具调用时传 null
+     */
+    void saveMessage(String conversationId, String role, String content, String traceId,
+                     Integer costMs, TokenUsageVO usage, int toolCalls, String toolNames);
+
     void clear(String conversationId);
 
     int clearAllByCustomer(Long customerId);

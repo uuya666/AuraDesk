@@ -111,7 +111,7 @@
                     + '    <span class="tag">' + this.esc(p.sceneLabel || p.scene) + '</span>'
                     + '  </div>'
                     + '  <div class="cell-mono pa-key">' + this.esc(p.promptKey) + '</div>'
-                    + '  <p>' + this.esc(p.description || '（暂无说明）') + '</p>'
+                    + (p.description ? '  <p>' + this.esc(p.description) + '</p>' : '')
                     + '  <div class="k-meta">'
                     + '    <span class="tag ' + status.cls + '">' + this.esc(status.text) + '</span>'
                     + '    <span>v' + this.esc(p.version || '1.0.0') + '</span>'
@@ -139,9 +139,9 @@
             const html = ''
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>名称 *</label>'
-                + '  <input id="pfName" class="input" maxlength="64" placeholder="如：按需求选货"></div>'
-                + '  <div class="form-row"><label>标识（唯一，英文 + 点号）</label>'
-                + '  <input id="pfKey" class="input" maxlength="64" placeholder="product-advisor.recommend"></div>'
+                + '  <input id="pfName" class="input" maxlength="64"></div>'
+                + '  <div class="form-row"><label>标识</label>'
+                + '  <input id="pfKey" class="input" maxlength="64"></div>'
                 + '</div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>所属场景 *</label><select id="pfScene" class="select">'
@@ -151,9 +151,9 @@
                 + '</select></div>'
                 + '</div>'
                 + '<div class="form-row"><label>一句话说明</label>'
-                + '<input id="pfDesc" class="input" maxlength="200" placeholder="列表里显示，写清什么时候该用它"></div>'
+                + '<input id="pfDesc" class="input" maxlength="200"></div>'
                 + '<div class="form-row"><label>提示词正文 *</label>'
-                + '<textarea id="pfContent" class="pf-content" placeholder="用 {{变量名}} 写占位，例如：客户需求是 {{message}}"></textarea>'
+                + '<textarea id="pfContent" class="pf-content"></textarea>'
                 + '<span class="form-hint" id="pfVersionHint"></span></div>'
                 + '<div class="form-row"><label>变量定义</label>'
                 + '<div class="pf-vars" id="pfVars"></div>'
@@ -163,19 +163,19 @@
                 + '</div></div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>输出要求</label>'
-                + '  <input id="pfOutput" class="input" maxlength="500" placeholder="如：三段式，每段不超过 4 行"></div>'
+                + '  <input id="pfOutput" class="input" maxlength="500"></div>'
                 + '  <div class="form-row"><label>约束条件</label>'
-                + '  <input id="pfConstraints" class="input" maxlength="500" placeholder="如：不编造价格与库存"></div>'
+                + '  <input id="pfConstraints" class="input" maxlength="500"></div>'
                 + '</div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>状态</label><select id="pfStatus" class="select">'
                 + '    <option value="PUBLISHED">已发布（对话页可选）</option>'
                 + '    <option value="DRAFT">草稿（先存着，不上线）</option></select></div>'
-                + '  <div class="form-row"><label>排序号（越小越靠前）</label>'
+                + '  <div class="form-row"><label>排序号</label>'
                 + '  <input id="pfSort" class="input" type="number" min="0" max="9999" value="100"></div>'
                 + '</div>'
                 + '<div class="form-row"><label>改动说明</label>'
-                + '<input id="pfNote" class="input" maxlength="200" placeholder="这次改了什么，方便下次接手"></div>';
+                + '<input id="pfNote" class="input" maxlength="200"></div>';
 
             UI.Modal.open({
                 title: isEdit ? '编辑提示词' : '新增提示词',
@@ -244,9 +244,9 @@
             const v = variable || {};
             const row = document.createElement('div');
             row.className = 'pf-var-row';
-            row.innerHTML = '<input class="input" data-f="name" maxlength="40" placeholder="变量名 message" value="' + this.esc(v.name || '') + '">'
-                + '<input class="input" data-f="label" maxlength="20" placeholder="中文名 客户需求" value="' + this.esc(v.label || '') + '">'
-                + '<input class="input" data-f="example" maxlength="60" placeholder="输入框示例（可选）" value="' + this.esc(v.example || '') + '">'
+            row.innerHTML = '<input class="input" data-f="name" maxlength="40" value="' + this.esc(v.name || '') + '">'
+                + '<input class="input" data-f="label" maxlength="20" value="' + this.esc(v.label || '') + '">'
+                + '<input class="input" data-f="example" maxlength="60" value="' + this.esc(v.example || '') + '">'
                 + '<label class="pf-var-req"><input type="checkbox" data-f="required">必填</label>'
                 + '<button type="button" class="link-btn muted" data-remove>删除</button>';
             row.querySelector('[data-f="required"]').checked = v.required !== false;

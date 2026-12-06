@@ -104,25 +104,37 @@ public class OssAvatarStorage implements AvatarStorage {
 
     @Override
     public String store(Long customerId, String originalFilename, String contentType, byte[] data) {
+        return storeIn("avatar", customerId, originalFilename, contentType, data);
+    }
+
+    @Override
+    public String storeIn(String folder, Long customerId, String originalFilename, String contentType, byte[] data) {
         if (data == null || data.length == 0) {
             throw new BizException(ErrorCode.BAD_REQUEST, "请选择一张图片");
         }
         if (data.length > MAX_BYTES) {
             throw new BizException(ErrorCode.BAD_REQUEST,
-                    "头像不能超过 2MB，当前 " + (data.length / 1024) + "KB");
+                    "图片不能超过 2MB，当前 " + (data.length / 1024) + "KB");
         }
         String extension = extensionOf(contentType, originalFilename);
         if (extension == null) {
-            throw new BizException(ErrorCode.BAD_REQUEST, "头像只支持 JPG、PNG 或 WebP 格式");
+            throw new BizException(ErrorCode.BAD_REQUEST, "图片只支持 JPG、PNG 或 WebP 格式");
         }
-
-        String key = "avatar/" + customerId + "/"
+        String dir = sanitizeFolder(folder);
+        long owner = customerId == null ? 0L : customerId;
+        String key = dir + "/" + owner + "/"
                 + LocalDate.now().format(DAY) + "-"
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 12)
                 + "." + extension;
         String mime = mimeOf(extension);
-
         return ossClient != null ? storeToOss(key, mime, data) : storeLocally(key, data);
+    }
+
+    private static String sanitizeFolder(String folder) {
+        if (!StringUtils.hasText(folder) || !folder.matches("[a-zA-Z]+")) {
+            throw new BizException(ErrorCode.BAD_REQUEST, "非法的上传目录");
+        }
+        return folder.toLowerCase(Locale.ROOT);
     }
 
     private String storeToOss(String key, String mime, byte[] data) {

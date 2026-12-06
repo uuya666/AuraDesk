@@ -7,6 +7,7 @@ import com.example.csagent.ai.dto.ChatRequest;
 import com.example.csagent.ai.model.TicketAnalysis;
 import com.example.csagent.ai.service.AgentService;
 import com.example.csagent.ai.support.StreamSessionRegistry;
+import com.example.csagent.ai.support.TicketAnalysisSanitizer;
 import com.example.csagent.ai.trace.ToolTrace;
 import com.example.csagent.ai.trace.ToolTraceStore;
 import com.example.csagent.ai.vo.AiHealthVO;
@@ -27,6 +28,7 @@ import com.example.csagent.recommend.vo.ProductRecommendVO;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.example.csagent.ai.support.ChatClientHolder;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -58,6 +60,9 @@ public class AgentServiceImpl implements AgentService {
 
     private static final Logger log = LoggerFactory.getLogger(AgentService.class);
 
+    /** 落库的「本轮工具方法名」最大长度，与 chat_message.tool_names 列宽对应 */
+    private static final int MAX_TOOL_NAMES_LENGTH = 500;
+
     /** 工单分诊提示词：只输出结构化结果，由 BeanOutputConverter 自动转成对象 */
     private static final String ANALYZE_PROMPT = """
             你是电商客服工单的分诊助手。请阅读客户的问题描述，输出结构化的工单要素。
@@ -69,7 +74,7 @@ public class AgentServiceImpl implements AgentService {
             只输出结构化结果，不要解释，不要输出 markdown。
             """;
 
-    private final ChatClient chatClient;
+    private final ChatClientHolder chatClientHolder;
     private final ConversationService conversationService;
     private final CustomerService customerService;
     private final ToolTraceStore traceStore;
@@ -79,9 +84,8 @@ public class AgentServiceImpl implements AgentService {
     private final ProductOrderAgent productOrderAgent;
     private final ChatMemory chatMemory;
     private final long streamTimeoutMs;
-    private final String model;
 
-    public AgentServiceImpl(ChatClient chatClient,
+    public AgentServiceImpl(ChatClientHolder chatClientHolder,
                         ConversationService conversationService,
                         CustomerService customerService,
                         ToolTraceStore traceStore,
@@ -90,9 +94,8 @@ public class AgentServiceImpl implements AgentService {
                         ProductAdvisorService productAdvisorService,
                         ProductOrderAgent productOrderAgent,
                         ChatMemory chatMemory,
-                        @Value("${app.ai.stream-timeout-ms:180000}") long streamTimeoutMs,
-                        @Value("${spring.ai.openai.chat.options.model:unknown}") String model) {
-        this.chatClient = chatClient;
+                        @Value("${app.ai.stream-timeout-ms:180000}") long streamTimeoutMs) {
+        this.chatClientHolder = chatClientHolder;
         this.conversationService = conversationService;
         this.customerService = customerService;
         this.traceStore = traceStore;
@@ -102,7 +105,10 @@ public class AgentServiceImpl implements AgentService {
         this.productOrderAgent = productOrderAgent;
         this.chatMemory = chatMemory;
         this.streamTimeoutMs = streamTimeoutMs;
-        this.model = model;
+    }
+
+    private ChatClient chatClient() {
+        return chatClientHolder.get();
     }
 
     // 同步对话
@@ -136,7 +142,7 @@ public class AgentServiceImpl implements AgentService {
 
         try {
             // TODO 学习点 ②：用 chatResponse() 而非 content()，才能拿到 token 用量
-            ChatResponse response = chatClient.prompt()
+            ChatResponse response = chatClient().prompt()
                     .system(AiConfig.SYSTEM_PROMPT)                                      // 角色与业务边界
                     .user(buildUserMessage(customer, request.message()))                 // 客户身份 + 问题
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))  // 挂上多轮记忆
@@ -149,7 +155,7 @@ public class AgentServiceImpl implements AgentService {
 
             long cost = System.currentTimeMillis() - start;
             conversationService.saveMessage(conversationId, "assistant", answer, traceId, (int) cost, usage,
-                    traceStore.get(traceId).size());
+                    traceStore.get(traceId).size(), toolNamesOf(traceId));
             return new ChatReplyVO(conversationId, traceId, answer, cost, traceStore.get(traceId), usage, null);
         } catch (BizException e) {
             throw e;
@@ -206,7 +212,7 @@ public class AgentServiceImpl implements AgentService {
 
         try {
             // TODO 学习点 ③：与同步版本一致，只把 call() 换成 stream()
-            Flux<ChatResponse> flux = chatClient.prompt()
+            Flux<ChatResponse> flux = chatClient().prompt()
                     .system(AiConfig.SYSTEM_PROMPT)
                     .user(buildUserMessage(customer, request.message()))
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
@@ -273,7 +279,8 @@ public class AgentServiceImpl implements AgentService {
                         // 已经生成的部分照样落库：用户看到的和他后来能翻到的历史要一致
                         if (!partial.isEmpty()) {
                             conversationService.saveMessage(conversationId, "assistant",
-                                    partial, traceId, (int) cost, usageRef.get(), traceStore.get(traceId).size());
+                                    partial, traceId, (int) cost, usageRef.get(), traceStore.get(traceId).size(),
+                                    toolNamesOf(traceId));
                         }
                         Map<String, Object> payload = new LinkedHashMap<>();
                         payload.put("traceId", traceId);
@@ -296,7 +303,7 @@ public class AgentServiceImpl implements AgentService {
         flushTraces.run();
         long cost = System.currentTimeMillis() - start;
         conversationService.saveMessage(conversationId, "assistant", answer.toString(), traceId,
-                (int) cost, usage, traceStore.get(traceId).size());
+                (int) cost, usage, traceStore.get(traceId).size(), toolNamesOf(traceId));
 
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("conversationId", conversationId);
@@ -411,11 +418,25 @@ public class AgentServiceImpl implements AgentService {
     // 结构化输出：把口语化描述拆成工单要素
     @Override
     public TicketAnalysis analyze(String content) {
-        // TODO 学习点 ④：返回 chatClient.prompt().system(ANALYZE_PROMPT).user(content)
-        // .call().entity(TicketAnalysis.class)；.entity() 会把字段转成 JSON Schema
-        // 塞进提示词，再把模型返回的 JSON 反序列化成对象。
-        log.info("工单智能归类（未实现），content={}", brief(content));
-        return new TicketAnalysis("OTHER", "MEDIUM", "【待实现】工单智能归类", "请完成 AgentService#analyze 的 TODO 学习点 ④");
+        try {
+            TicketAnalysis raw = chatClient().prompt()
+                    .system(ANALYZE_PROMPT)
+                    .user(content)
+                    // 记忆 Advisor 仍是默认挂上的，必须给 CONVERSATION_ID；
+                    // 每次独立 id，避免上一张工单的描述污染这一次归类。
+                    .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, "analyze-" + newTraceId()))
+                    .call()
+                    .entity(TicketAnalysis.class);
+            if (raw == null) {
+                throw new BizException(ErrorCode.AI_UNAVAILABLE, "工单智能归类未返回有效结果");
+            }
+            return TicketAnalysisSanitizer.sanitize(raw);
+        } catch (BizException e) {
+            throw e;
+        } catch (Exception e) {
+            log.error("工单智能归类失败, content={}", brief(content), e);
+            throw new BizException(ErrorCode.AI_UNAVAILABLE, "工单智能归类失败：" + brief(e.getMessage()), e);
+        }
     }
 
     // 连通性检查
@@ -423,15 +444,15 @@ public class AgentServiceImpl implements AgentService {
     public AiHealthVO health() {
         long start = System.currentTimeMillis();
         try {
-            String reply = chatClient.prompt()
+            String reply = chatClient().prompt()
                     .user("只回复两个字：正常")
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, "system-health-check"))
                     .call()
                     .content();
-            return new AiHealthVO("UP", model, System.currentTimeMillis() - start, "模型连通正常，回复：" + brief(reply));
+            return new AiHealthVO("UP", chatClientHolder.model(), System.currentTimeMillis() - start, "模型连通正常，回复：" + brief(reply));
         } catch (Exception e) {
             log.warn("模型连通性检查失败", e);
-            return new AiHealthVO("DOWN", model, System.currentTimeMillis() - start,
+            return new AiHealthVO("DOWN", chatClientHolder.model(), System.currentTimeMillis() - start,
                     "调用失败：" + brief(e.getMessage()));
         }
     }
@@ -487,6 +508,35 @@ public class AgentServiceImpl implements AgentService {
 
     private String newTraceId() {
         return "tr-" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
+    }
+
+    /**
+     * 本轮调用过的工具方法名：按实际调用顺序拼接，重复调用保留（列表里的次数才和
+     * 「工具调用总次数」对得上）。超长时按逗号边界截断，不超过列宽。
+     *
+     * <p>落库到 chat_message.tool_names，供「会话指标统计 → 工具调用」列表聚合
+     * 「这段时间用了哪些工具」。没有工具调用时返回 null，数据库里留空。
+     */
+    private String toolNamesOf(String traceId) {
+        List<ToolTrace> traces = traceStore.get(traceId);
+        if (traces.isEmpty()) {
+            return null;
+        }
+        StringBuilder joined = new StringBuilder();
+        for (ToolTrace trace : traces) {
+            String name = trace.tool();
+            if (name == null || name.isBlank()) {
+                continue;
+            }
+            if (joined.length() + name.length() + 1 > MAX_TOOL_NAMES_LENGTH) {
+                break;
+            }
+            if (joined.length() > 0) {
+                joined.append(',');
+            }
+            joined.append(name);
+        }
+        return joined.length() == 0 ? null : joined.toString();
     }
 
     private Map<String, Object> errorPayload(Throwable error) {

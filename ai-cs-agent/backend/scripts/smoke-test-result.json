@@ -1,0 +1,266 @@
+﻿[
+    {
+        "Module":  "auth",
+        "Case":  "GET /captcha",
+        "OK":  true,
+        "Detail":  "http=200 imgLen=4580"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "GET /me (未登录)",
+        "OK":  true,
+        "Detail":  "http=401"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /login 验证码错误",
+        "OK":  true,
+        "Detail":  "http=400 msg=验证码错误"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /sms/send REGISTER",
+        "OK":  true,
+        "Detail":  "http=200 debug=225469 phone=13929258428"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /sms/send 限流",
+        "OK":  true,
+        "Detail":  "http=429 msg=发送过于频繁，请 60 秒后再试"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /register 自动用户名",
+        "OK":  true,
+        "Detail":  "http=200 id=19 name=u29258428 account=u29258428"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "GET /me (已登录)",
+        "OK":  true,
+        "Detail":  "http=200 name=u29258428"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "PUT /profile",
+        "OK":  true,
+        "Detail":  "http=200"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /logout",
+        "OK":  true,
+        "Detail":  "http=200"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "GET /me (退出后)",
+        "OK":  true,
+        "Detail":  "http=401"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "会话重建(再注册)",
+        "OK":  true,
+        "Detail":  "id=20"
+    },
+    {
+        "Module":  "dict",
+        "Case":  "GET /dicts",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "customer",
+        "Case":  "GET /customers",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "customer",
+        "Case":  "GET /customers/page",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "customer",
+        "Case":  "GET /customers/stats",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "order",
+        "Case":  "GET /orders/page",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "order",
+        "Case":  "GET /orders/stats",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "product",
+        "Case":  "GET /products",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "category",
+        "Case":  "GET /product-categories",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "ticket",
+        "Case":  "GET /tickets",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "ticket",
+        "Case":  "GET /tickets/stats",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "staff",
+        "Case":  "GET /staff",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "staff",
+        "Case":  "GET /staff/options",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "staff",
+        "Case":  "GET /staff/stats",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "knowledge",
+        "Case":  "GET /knowledge",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "prompt",
+        "Case":  "GET /prompts",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "prompt",
+        "Case":  "GET /prompts/scenes",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "report",
+        "Case":  "GET /reports/sales/daily",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "chat",
+        "Case":  "GET /chat/conversations",
+        "OK":  false,
+        "Detail":  "http=400 code=400 msg=缺少必填参数: customerId"
+    },
+    {
+        "Module":  "chat",
+        "Case":  "GET /chat/metrics/daily",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "ai",
+        "Case":  "GET /ai/health",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "ai",
+        "Case":  "GET /ai/tools",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "agent",
+        "Case":  "GET /agent/health",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "agent",
+        "Case":  "GET /agent/info",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "agent",
+        "Case":  "GET /agent/routes",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "recommend",
+        "Case":  "GET /products/recommend/health",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "customer",
+        "Case":  "GET /customers/lookup",
+        "OK":  true,
+        "Detail":  "http=200"
+    },
+    {
+        "Module":  "ticket",
+        "Case":  "POST /tickets",
+        "OK":  true,
+        "Detail":  "http=200 id=4"
+    },
+    {
+        "Module":  "chat",
+        "Case":  "POST /chat",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "agent",
+        "Case":  "POST /agent/invoke",
+        "OK":  true,
+        "Detail":  "http=200 code=200 msg=success"
+    },
+    {
+        "Module":  "recommend",
+        "Case":  "POST /recommend",
+        "OK":  true,
+        "Detail":  "http=200 code=200"
+    },
+    {
+        "Module":  "product",
+        "Case":  "GET /products/vector-search",
+        "OK":  true,
+        "Detail":  "http=200"
+    },
+    {
+        "Module":  "auth",
+        "Case":  "POST /sms/send LOGIN",
+        "OK":  true,
+        "Detail":  "http=200 debug=601074"
+    },
+    {
+        "Module":  "web",
+        "Case":  "GET / (前端首页)",
+        "OK":  true,
+        "Detail":  "http=200 len=50748"
+    }
+]

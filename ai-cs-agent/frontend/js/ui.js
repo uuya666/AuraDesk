@@ -33,6 +33,7 @@
          * @param {string} cfg.html      主体 HTML
          * @param {Array}  cfg.buttons   [{label, primary, danger, onClick, keepOpen}]
          * @param {Function} cfg.mount   渲染完成后的回调
+         * @param {Function} cfg.onClose 关闭时回调（一次）
          * @param {boolean} cfg.wide     表单字段多时给 760px 宽，默认 580px
          */
         open(cfg) {
@@ -40,6 +41,7 @@
             document.getElementById('modal').classList.toggle('is-wide', !!cfg.wide);
             const body = document.getElementById('modalBody');
             body.innerHTML = cfg.html || '';
+            Modal._onClose = typeof cfg.onClose === 'function' ? cfg.onClose : null;
 
             const foot = document.getElementById('modalFoot');
             foot.innerHTML = '';
@@ -53,6 +55,8 @@
                     b.style.background = '#f04438';
                     b.style.boxShadow = 'none';
                 }
+                if (btn.left) b.classList.add('is-left');
+                if (btn.id) b.id = btn.id;
                 b.addEventListener('click', async () => {
                     // 没配 onClick 的按钮（「取消」这类）默认就是关闭，别让它点了没反应
                     if (!btn.onClick) {
@@ -62,7 +66,9 @@
                     b.disabled = true;
                     try {
                         const keep = await btn.onClick();
-                        if (!keep) Modal.close();
+                        // keepOpen / 返回 true：留在弹窗；否则关闭
+                        if (btn.keepOpen || keep) return;
+                        Modal.close();
                     } finally {
                         b.disabled = false;
                     }
@@ -75,10 +81,15 @@
         },
 
         close() {
+            const onClose = Modal._onClose;
+            Modal._onClose = null;
             document.getElementById('modalMask').classList.remove('open');
             document.getElementById('modal').classList.remove('is-wide');
             document.getElementById('modalBody').innerHTML = '';
             document.getElementById('modalFoot').innerHTML = '';
+            if (onClose) {
+                try { onClose(); } catch (e) { /* ignore */ }
+            }
         }
     };
 

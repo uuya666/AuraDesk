@@ -13,7 +13,12 @@ import org.springframework.boot.SpringApplication;
         "com.example.csagent.chat.mapper",
         "com.example.csagent.customer.mapper",
         "com.example.csagent.report.mapper",
-        "com.example.csagent.prompt.mapper"
+        "com.example.csagent.prompt.mapper",
+        "com.example.csagent.staff.mapper",
+        "com.example.csagent.ai.mapper",
+        "com.example.csagent.feedback.mapper",
+        "com.example.csagent.oplog.mapper",
+        "com.example.csagent.loginlog.mapper"
 })
 public class CsAgentApplication {
 

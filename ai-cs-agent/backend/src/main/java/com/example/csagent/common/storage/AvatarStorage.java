@@ -19,4 +19,11 @@ public interface AvatarStorage {
      * @throws com.example.csagent.common.BizException 400 文件为空 / 类型不支持 / 超过 2MB
      */
     String store(Long customerId, String originalFilename, String contentType, byte[] data);
+
+    /**
+     * 存一张图片到指定目录（如 avatar、feedback）。
+     *
+     * @param folder 对象路径前缀，只允许字母
+     */
+    String storeIn(String folder, Long customerId, String originalFilename, String contentType, byte[] data);
 }

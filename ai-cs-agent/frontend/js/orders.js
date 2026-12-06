@@ -190,12 +190,6 @@
                     + '</tr>').join('')
                 : '<tr><td colspan="4" style="text-align:center;color:#8d95a8;padding:20px">这笔订单没有明细记录</td></tr>';
 
-            const itemsTotal = items.reduce((sum, it) => sum + Number(it.subtotal || 0), 0);
-            const diff = Math.abs(itemsTotal - Number(o.amount || 0)) > 0.001;
-            const totalHint = diff
-                ? '<div class="form-hint" style="text-align:right">订单实付 ' + UI.money(o.amount) + '，与明细合计的差异来自运费或优惠</div>'
-                : '';
-
             const html = ''
                 + '<dl class="detail-grid">'
                 + '  <dt>订单号</dt><dd class="cell-mono">' + UI.escapeHtml(o.orderNo) + '</dd>'
@@ -213,7 +207,6 @@
                 + '  <div class="table-wrap"><table class="table"><thead><tr>'
                 + '    <th>商品</th><th style="width:96px">单价</th><th style="width:64px">数量</th><th style="width:96px">小计</th>'
                 + '  </tr></thead><tbody>' + itemRows + '</tbody></table></div>'
-                + totalHint
                 + '</div>';
 
             const buttons = [{ label: '关闭窗口' }];
@@ -244,10 +237,10 @@
                 const html = ''
                     + '<div class="form-grid">'
                     + '  <div class="form-row"><label>快递公司</label>'
-                    + '    <input id="olfCompany" class="input" maxlength="50" placeholder="例如 顺丰速运" value="'
+                    + '    <input id="olfCompany" class="input" maxlength="50" value="'
                     + UI.escapeHtml(o.logisticsCompany || '') + '"></div>'
                     + '  <div class="form-row"><label>运单号</label>'
-                    + '    <input id="olfTracking" class="input" maxlength="50" placeholder="发货前必须填写" value="'
+                    + '    <input id="olfTracking" class="input" maxlength="50" value="'
                     + UI.escapeHtml(o.trackingNo || '') + '"></div>'
                     + '</div>'
                     + '<div class="form-grid">'
@@ -257,9 +250,8 @@
                     + '    <input class="input" value="' + UI.escapeHtml(UI.label('orderStatus', o.status)) + '" disabled></div>'
                     + '</div>'
                     + '<div class="form-row"><label>最新轨迹</label>'
-                    + '  <textarea id="olfInfo" maxlength="255" placeholder="例如 快件已到达【杭州转运中心】" style="min-height:90px">'
-                    + UI.escapeHtml(o.logisticsInfo || '') + '</textarea>'
-                    + '  <span class="form-hint">这里写的内容 AI 会原样转述给客户，写清楚一点</span></div>';
+                    + '  <textarea id="olfInfo" maxlength="255" style="min-height:90px">'
+                    + UI.escapeHtml(o.logisticsInfo || '') + '</textarea></div>';
 
                 UI.Modal.open({
                     title: '物流信息 · ' + orderNo,
@@ -317,6 +309,10 @@
             }
         }
     };
+
+    // 状态流转映射暴露给客服工作台：订单卡上的按钮与订单管理页保持同一套规则
+    Orders.NEXT = NEXT;
+    Orders.ACTION_TEXT = ACTION_TEXT;
 
     window.Orders = Orders;
 })();

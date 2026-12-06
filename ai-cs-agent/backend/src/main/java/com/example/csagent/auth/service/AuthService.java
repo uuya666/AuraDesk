@@ -25,11 +25,13 @@ public interface AuthService {
 
     /**
      * 注册：手机号唯一，口令二次确认一致，等级固定 NORMAL。
+     * 用户名由服务端按登录账号自动生成，前端不再传。
      * 账号选填：留空则自动生成唯一账号（{@code u + 手机号后 8 位}，冲突则追加序号），
      * 手动填写则校验是否已被占用，重复时抛 409。
      * 登记成功后直接返回登录人资料，由 controller 建会话（等于注册即登录）。
      *
-     * @throws com.example.csagent.common.BizException 400 两次密码不一致 / 409 手机号已注册 / 409 账号已被占用
+     * @throws com.example.csagent.common.BizException 400 短信验证码错误或两次密码不一致 /
+     *                                                  409 手机号已注册 / 409 账号已被占用
      */
     LoginUserVO register(RegisterRequest request);
 

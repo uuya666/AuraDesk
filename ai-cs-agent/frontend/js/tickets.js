@@ -3,7 +3,26 @@
  */
 (function () {
     const Tickets = {
-        state: { pageNum: 1, pageSize: 10, status: '', priority: '', keyword: '', total: 0, pages: 0 },
+        state: { pageNum: 1, pageSize: 10, status: '', priority: '', assignee: '', keyword: '', total: 0, pages: 0 },
+        cache: [],
+
+        /** 指派下拉的选项：在岗客服 + 当前处理人（可能已停用），保留历史归属可读 */
+        assignOptions(selectedId, placeholder) {
+            const selected = selectedId == null ? '' : String(selectedId);
+            const options = ['<option value="">' + (placeholder || '选择客服') + '</option>'];
+            let hit = false;
+            (Store.staffOptions || []).forEach((s) => {
+                if (String(s.id) === selected) hit = true;
+                options.push('<option value="' + s.id + '">' + UI.escapeHtml(s.displayName)
+                    + '（在办 ' + (s.pendingTickets + s.processingTickets) + '）</option>');
+            });
+            if (selected && !hit) {
+                const off = (Store.staff || []).find((s) => String(s.id) === selected);
+                options.push('<option value="' + UI.escapeHtml(selected) + '">'
+                    + UI.escapeHtml(off ? off.displayName : '已停用客服') + '（已停用）</option>');
+            }
+            return options.join('');
+        },
 
         init() {
             document.getElementById('filterStatus').addEventListener('change', (e) => {
@@ -13,6 +32,13 @@
             });
             document.getElementById('filterPriority').addEventListener('change', (e) => {
                 this.state.priority = e.target.value;
+                this.state.pageNum = 1;
+                this.load();
+            });
+
+            // 处理人筛选：空 / 未指派 / 具体客服（值是 cs_staff.id）
+            document.getElementById('filterAssignee').addEventListener('change', (e) => {
+                this.state.assignee = e.target.value;
                 this.state.pageNum = 1;
                 this.load();
             });
@@ -36,6 +62,7 @@
                 const id = Number(btn.dataset.id);
                 const act = btn.dataset.act;
                 if (act === 'detail') this.openDetail(id);
+                if (act === 'assign') this.openAssign(id);
                 if (act === 'process') this.changeStatus(id, 'PROCESSING');
                 if (act === 'resolve') this.changeStatus(id, 'RESOLVED');
                 if (act === 'close') this.changeStatus(id, 'CLOSED');
@@ -45,20 +72,41 @@
         fillFilters() {
             document.getElementById('filterStatus').innerHTML = UI.dictOptions('ticketStatus', '全部状态');
             document.getElementById('filterPriority').innerHTML = UI.dictOptions('ticketPriority', '全部优先级');
+            this.fillAssigneeFilter();
+        },
+
+        /** 处理人下拉：未指派 + 在岗客服；停用客服的历史工单仍可按「全部处理人」查到 */
+        fillAssigneeFilter() {
+            const select = document.getElementById('filterAssignee');
+            if (!select) return;
+            const keep = this.state.assignee;
+            select.innerHTML = '<option value="">全部处理人</option>'
+                + '<option value="none">未指派</option>'
+                + (Store.staff || []).map((s) =>
+                    '<option value="' + s.id + '">' + UI.escapeHtml(s.displayName)
+                    + '（' + (s.pendingTickets + s.processingTickets) + '）</option>').join('');
+            // 客服账户被删/停用后重填，保留用户原来选的那个（不存在就回到全部）
+            select.value = keep;
+            if (select.value !== keep) this.state.assignee = '';
+            UI.syncSelects();
         },
 
         async load() {
             try {
+                const unassigned = this.state.assignee === 'none';
                 const data = await Api.tickets({
                     pageNum: this.state.pageNum,
                     pageSize: this.state.pageSize,
                     status: this.state.status,
                     priority: this.state.priority,
-                    keyword: this.state.keyword
+                    keyword: this.state.keyword,
+                    assigneeId: unassigned || !this.state.assignee ? '' : this.state.assignee,
+                    unassigned: unassigned ? 'true' : ''
                 });
                 this.state.total = data.total;
                 this.state.pages = data.pages;
-                this.renderTable(data.list || []);
+                this.cache = data.list || [];
+                this.renderTable(this.cache);
                 this.renderPager();
                 this.loadStats();
             } catch (e) {
@@ -68,7 +116,7 @@
 
         async loadStats() {
             try {
-                const s = await Api.get('/api/tickets/stats');
+                const s = await Api.ticketStats();
                 this.renderStats(s);
                 document.getElementById('navTicketBadge').textContent = s.pending;
             } catch (e) {
@@ -98,6 +146,9 @@
 
             tbody.innerHTML = list.map((t) => {
                 const actions = ['<button class="link-btn" data-act="detail" data-id="' + t.id + '">详情</button>'];
+                if (t.status !== 'CLOSED') {
+                    actions.push('<button class="link-btn" data-act="assign" data-id="' + t.id + '">指派</button>');
+                }
                 if (t.status === 'PENDING') {
                     actions.push('<button class="link-btn" data-act="process" data-id="' + t.id + '">开始处理</button>');
                 }
@@ -116,7 +167,9 @@
                     + '<td>' + UI.label('ticketCategory', t.category) + '</td>'
                     + '<td>' + UI.priorityTag(t.priority) + '</td>'
                     + '<td>' + UI.statusTag(t.status) + '</td>'
-                    + '<td>' + UI.escapeHtml(t.assignee || '未指派') + '</td>'
+                    + '<td>' + (t.assignee
+                        ? '<span class="assignee-chip">' + UI.escapeHtml(t.assignee) + '</span>'
+                        : '<span class="cell-sub">未指派</span>') + '</td>'
                     + '<td class="cell-sub">' + UI.fmtDateTime(t.createdAt) + '</td>'
                     + '<td><div class="row-actions">' + actions.join('') + '</div></td>'
                     + '</tr>';
@@ -145,6 +198,65 @@
             });
         },
 
+        /** 从客服账户页跳过来：只看某个客服的工单 */
+        filterByAssignee(staffId) {
+            this.state.assignee = staffId == null ? '' : String(staffId);
+            this.state.pageNum = 1;
+            this.fillAssigneeFilter();
+            if (window.App) {
+                App.go('tickets');
+            } else {
+                this.load();
+            }
+        },
+
+        /* ---------------- 行内指派：列表里点「指派」弹小窗 ---------------- */
+        openAssign(id) {
+            const t = (this.cache || []).find((x) => Number(x.id) === Number(id));
+            if (!t) {
+                this.openDetail(id);
+                return;
+            }
+            if (t.status === 'CLOSED') {
+                UI.toast('已关闭的工单不能指派', 'error');
+                return;
+            }
+
+            const html = ''
+                + '<div class="form-row"><label>指派处理人</label>'
+                + '<div class="assign-row"><select id="rowAssignee" class="select">'
+                + this.assignOptions(t.assigneeId, '选择客服') + '</select>'
+                + '<button class="btn-ghost" id="rowAssignBtn">指派</button></div>'
+                + '<span class="form-hint">工单 ' + UI.escapeHtml(t.ticketNo) + ' · 当前 '
+                + UI.escapeHtml(t.assignee || '未指派') + '；指派后待处理自动进入处理中</span></div>';
+
+            UI.Modal.open({
+                title: '指派工单',
+                html,
+                buttons: [{ label: '关闭窗口' }],
+                mount: () => {
+                    const select = document.getElementById('rowAssignee');
+                    select.value = t.assigneeId == null ? '' : String(t.assigneeId);
+                    UI.syncSelects();
+                    document.getElementById('rowAssignBtn').addEventListener('click', async () => {
+                        const staffId = select.value;
+                        if (!staffId) {
+                            UI.toast('请先选择客服', 'error');
+                            return;
+                        }
+                        try {
+                            await Api.assignTicket(id, Number(staffId));
+                            UI.toast('已指派给 ' + select.options[select.selectedIndex].textContent, 'success');
+                            UI.Modal.close();
+                            this.load();
+                        } catch (e) {
+                            UI.toast(e.message, 'error');
+                        }
+                    });
+                }
+            });
+        },
+
         async changeStatus(id, status) {
             try {
                 await Api.updateTicketStatus(id, status);
@@ -154,7 +266,6 @@
                 UI.toast(e.message, 'error');
             }
         },
-
         /* ---------------- 新建 ---------------- */
         openCreate() {
             const html = ''
@@ -166,19 +277,18 @@
                 + UI.dictOptions('ticketCategory') + '</select></div>'
                 + '</div>'
                 + '<div class="form-row"><label>标题</label>'
-                + '  <input id="tfTitle" class="input" maxlength="120" placeholder="一句话概括客户诉求"></div>'
+                + '  <input id="tfTitle" class="input" maxlength="120"></div>'
                 + '<div class="form-row"><label>问题描述</label>'
-                + '  <textarea id="tfContent" placeholder="粘贴客户原话，尽量包含订单号、已尝试的处理"></textarea>'
-                + '  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px">'
-                + '    <span class="form-hint">写完描述可以让 AI 自动定分类和优先级</span>'
+                + '  <textarea id="tfContent"></textarea>'
+                + '  <div style="display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:6px">'
                 + '    <button class="btn-ghost" id="tfAnalyze" type="button">✨ AI 智能归类</button>'
                 + '  </div>'
                 + '</div>'
                 + '<div class="form-grid">'
                 + '  <div class="form-row"><label>优先级</label><select id="tfPriority" class="select">'
                 + UI.dictOptions('ticketPriority') + '</select></div>'
-                + '  <div class="form-row"><label>处理人</label>'
-                + '  <input id="tfAssignee" class="input" maxlength="50" placeholder="可留空"></div>'
+                + '  <div class="form-row"><label>处理人</label><select id="tfAssignee" class="select">'
+                + this.assignOptions(null, '暂不指派，进待处理池') + '</select></div>'
                 + '</div>'
                 + '<div id="tfAiBox"></div>';
 
@@ -222,6 +332,7 @@
                     + '<b>AI 归类结果</b>：' + UI.label('ticketCategory', result.category)
                     + ' · ' + UI.label('ticketPriority', result.priority) + '<br>'
                     + '摘要：' + UI.escapeHtml(result.summary || '—') + '</div>';
+                UI.toast('已根据描述填好分类、优先级和标题', 'success');
             } catch (e) {
                 UI.toast(e.message, 'error');
             } finally {
@@ -231,13 +342,14 @@
         },
 
         async submitCreate() {
+            const assigneeId = document.getElementById('tfAssignee').value;
             const body = {
                 customerId: Number(document.getElementById('tfCustomer').value),
                 title: document.getElementById('tfTitle').value.trim(),
                 content: document.getElementById('tfContent').value.trim(),
                 category: document.getElementById('tfCategory').value,
                 priority: document.getElementById('tfPriority').value,
-                assignee: document.getElementById('tfAssignee').value.trim() || null
+                assigneeId: assigneeId ? Number(assigneeId) : null
             };
 
             if (!body.title || !body.content) {
@@ -285,9 +397,9 @@
                 + (t.aiSummary ? '<div class="form-row"><label>AI 摘要</label><div class="ai-box">' + UI.escapeHtml(t.aiSummary) + '</div></div>' : '')
                 + (t.status !== 'CLOSED'
                     ? '<div class="form-row"><label>指派处理人</label>'
-                    + '<div style="display:flex;gap:8px"><input id="dtAssignee" class="input" style="flex:1" '
-                    + 'placeholder="输入姓名" value="' + UI.escapeHtml(t.assignee || '') + '">'
-                    + '<button class="btn-ghost" id="dtAssignBtn">指派</button></div></div>'
+                    + '<div class="assign-row"><select id="dtAssignee" class="select">'
+                    + this.assignOptions(t.assigneeId, '选择客服')
+                    + '</select><button class="btn-ghost" id="dtAssignBtn">指派</button></div></div>'
                     : '');
 
             const buttons = [{ label: '关闭窗口' }];
@@ -308,17 +420,20 @@
                 html,
                 buttons,
                 mount: () => {
+                    const select = document.getElementById('dtAssignee');
+                    if (select) select.value = t.assigneeId == null ? '' : String(t.assigneeId);
+                    UI.syncSelects();
                     const btn = document.getElementById('dtAssignBtn');
                     if (!btn) return;
                     btn.addEventListener('click', async () => {
-                        const name = document.getElementById('dtAssignee').value.trim();
-                        if (!name) {
-                            UI.toast('输入处理人姓名', 'error');
+                        const staffId = select.value;
+                        if (!staffId) {
+                            UI.toast('请先在下拉里选择客服', 'error');
                             return;
                         }
                         try {
-                            await Api.assignTicket(id, name);
-                            UI.toast('指派成功', 'success');
+                            await Api.assignTicket(id, Number(staffId));
+                            UI.toast('已指派给 ' + select.options[select.selectedIndex].textContent, 'success');
                             UI.Modal.close();
                             this.load();
                         } catch (e) {

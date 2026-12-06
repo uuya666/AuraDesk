@@ -4,6 +4,9 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.example.csagent.auth.dto.ProfileUpdateRequest;
 import com.example.csagent.auth.dto.RegisterRequest;
 import com.example.csagent.auth.service.AuthService;
+import com.example.csagent.auth.sms.SmsCodeService;
+import com.example.csagent.auth.sms.SmsScene;
+import com.example.csagent.auth.support.LoginLockGuard;
 import com.example.csagent.auth.vo.LoginUserVO;
 import com.example.csagent.common.BizException;
 import com.example.csagent.common.ErrorCode;
@@ -24,7 +27,8 @@ import java.util.regex.Pattern;
  * 登录 / 注册实现：手机号与自定义账号都能登录，口令按 {@link PasswordHash} 校验。
  *
  * <p>登录失败统一提示「账号或密码错误」，不区分「查无此人」与「口令错」，
- * 避免被用来枚举手机号或账号是否存在。
+ * 避免被用来枚举手机号或账号是否存在。连续口令错误由 {@link LoginLockGuard} 计次，
+ * 达到上限进入冷静期。
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -43,13 +47,19 @@ public class AuthServiceImpl implements AuthService {
     private final CustomerMapper customerMapper;
     private final CustomerService customerService;
     private final AvatarStorage avatarStorage;
+    private final LoginLockGuard loginLockGuard;
+    private final SmsCodeService smsCodeService;
 
     public AuthServiceImpl(CustomerMapper customerMapper,
                            CustomerService customerService,
-                           AvatarStorage avatarStorage) {
+                           AvatarStorage avatarStorage,
+                           LoginLockGuard loginLockGuard,
+                           SmsCodeService smsCodeService) {
         this.customerMapper = customerMapper;
         this.customerService = customerService;
         this.avatarStorage = avatarStorage;
+        this.loginLockGuard = loginLockGuard;
+        this.smsCodeService = smsCodeService;
     }
 
     @Override
@@ -71,12 +81,21 @@ public class AuthServiceImpl implements AuthService {
             customer = PHONE_PATTERN.matcher(value).matches() ? findByPhone(value) : findByAccount(value);
         }
 
+        // 有档案按用户 ID 计次（手机号 / 账号登录共用冷静期）；查无此人按输入计次
+        String lockKey = lockKey(customer, value, type);
+        loginLockGuard.assertNotLocked(lockKey);
+
         if (customer == null || !PasswordHash.matches(password, customer.getPassword())) {
+            // recordFailure 必定抛 401（还可重试）或 429（进入冷静期）
+            loginLockGuard.recordFailure(lockKey);
+            // 让编译器知道此分支不会落到下方（避免 customer 空指针告警）
             throw new BizException(ErrorCode.UNAUTHORIZED, "账号或密码错误");
         }
         if (customer.getEnabled() != null && customer.getEnabled() == DISABLED) {
             throw new BizException(ErrorCode.FORBIDDEN, "账号已停用，请联系管理员");
         }
+
+        loginLockGuard.clear(lockKey);
 
         LocalDateTime previous = customer.getLastLoginAt();
         LocalDateTime now = LocalDateTime.now();
@@ -90,9 +109,20 @@ public class AuthServiceImpl implements AuthService {
         return toVO(user, previous, now);
     }
 
+    /**
+     * 冷静期计数键：已识别到用户用 ID（同一人换登录方式不重置次数）；
+     * 未识别到用户则按「方式 + 输入」计，避免被用来探测账号是否存在。
+     */
+    private String lockKey(Customer customer, String account, String loginType) {
+        if (customer != null && customer.getId() != null) {
+            return "id:" + customer.getId();
+        }
+        String kind = loginType != null ? loginType : "AUTO";
+        return "acct:" + kind + ":" + account.toLowerCase();
+    }
+
     @Override
     public LoginUserVO register(RegisterRequest request) {
-        String name = request.name().trim();
         String phone = request.phone().trim();
         String loginAccount = trimToNull(request.account());
 
@@ -103,6 +133,9 @@ public class AuthServiceImpl implements AuthService {
         if (!request.password().equals(request.confirmPassword())) {
             throw new BizException(ErrorCode.BAD_REQUEST, "两次输入的密码不一致");
         }
+
+        // 短信验证码：证明手机号归属；校验通过即消费，不能重复用
+        smsCodeService.verifyAndConsume(phone, SmsScene.REGISTER, request.smsCode());
 
         // 先查一次给出「已注册，请直接登录」的友好提示；真正防并发靠两张唯一索引
         if (findByPhone(phone) != null) {
@@ -117,6 +150,8 @@ public class AuthServiceImpl implements AuthService {
             // 没填账号：自动生成一个，重复就换一个直到唯一
             loginAccount = generateUniqueAccount(phone);
         }
+        // 用户名不再由前端填写：与登录账号一致，保证顶栏有可展示名称
+        String name = loginAccount;
 
         LocalDateTime now = LocalDateTime.now();
         Customer customer = new Customer();

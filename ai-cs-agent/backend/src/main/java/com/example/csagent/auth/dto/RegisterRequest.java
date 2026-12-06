@@ -10,17 +10,13 @@ import jakarta.validation.constraints.Size;
  * <p>口令只以散列落库（见 {@link com.example.csagent.common.security.PasswordHash}），
  * 登记完成直接建会话，用户不用再登录一次。
  *
- * @param name            姓名
  * @param phone           手机号，11 位大陆号码，全表唯一
  * @param account         登录账号（选填），字母开头 4~20 位；留空则系统自动生成一个唯一账号
  * @param password        明文口令，6~32 位
  * @param confirmPassword 二次确认，仅用于一致性校验，不落库
+ * @param smsCode         手机短信验证码（先调 {@code /api/auth/sms/send} scene=REGISTER）
  */
 public record RegisterRequest(
-
-        @NotBlank(message = "请输入姓名")
-        @Size(max = 50, message = "姓名长度不能超过 50 个字符")
-        String name,
 
         @NotBlank(message = "请输入手机号")
         @Pattern(regexp = "^1[3-9]\\d{9}$",
@@ -36,6 +32,10 @@ public record RegisterRequest(
         String password,
 
         @NotBlank(message = "请再次输入密码")
-        String confirmPassword
+        String confirmPassword,
+
+        @NotBlank(message = "请输入短信验证码")
+        @Size(min = 4, max = 8, message = "短信验证码长度不正确")
+        String smsCode
 ) {
 }

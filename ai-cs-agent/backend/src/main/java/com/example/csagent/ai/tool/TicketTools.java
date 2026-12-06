@@ -89,13 +89,7 @@ public class TicketTools {
             if (order == null) {
                 result = "未查询到订单号 " + orderNo + " 的记录，请确认订单号是否正确。";
             } else {
-                String status = Dicts.label(Dicts.ORDER_STATUS, order.getStatus());
-                result = String.format("订单 %s（%s）当前状态为「%s」，支付金额为 %s 元，支付时间为 %s。",
-                        order.getOrderNo(),
-                        order.getProductName(),
-                        status,
-                        order.getAmount() == null ? "未知" : order.getAmount().toPlainString(),
-                        order.getPayTime() == null ? "暂无（尚未支付）" : order.getPayTime().format(MINUTE));
+                result = formatOrderSummary(order);
             }
         } catch (Exception e) {
             // 异常要消化成文本，抛出去会中断整轮对话
@@ -270,13 +264,7 @@ public class TicketTools {
             if (order == null) {
                 result = "没有找到与「" + keyword + "」相关的订单，请确认订单号或商品名是否正确。";
             } else {
-                String status = Dicts.label(Dicts.ORDER_STATUS, order.getStatus());
-                result = String.format("订单 %s（%s）当前状态为「%s」，支付金额为 %s 元，支付时间为 %s。",
-                        order.getOrderNo(),
-                        order.getProductName(),
-                        status,
-                        order.getAmount() == null ? "未知" : order.getAmount().toPlainString(),
-                        order.getPayTime() == null ? "暂无（尚未支付）" : order.getPayTime().format(MINUTE));
+                result = formatOrderSummary(order);
             }
         } catch (Exception e) {
             log.error("queryOrderByKeyword 执行失败, keyword={}", keyword, e);
@@ -365,7 +353,7 @@ public class TicketTools {
             // conversationId 模型不知道，从工具上下文取，不能让它编
             String conversationId = contextValue(toolContext, "conversationId");
             TicketCreateRequest request = new TicketCreateRequest(
-                    customerId, safeTitle, content, safeCategory, safePriority, conversationId, null);
+                    customerId, safeTitle, content, safeCategory, safePriority, conversationId, null, null);
             Ticket ticket = ticketService.create(request);
             result = String.format("工单创建成功，工单号 %s（分类：%s，优先级：%s），客服会在 2 小时内联系您。",
                     ticket.getTicketNo(),
@@ -385,6 +373,19 @@ public class TicketTools {
     private void trace(ToolContext toolContext, String tool, String args, String result, long start) {
         String traceId = contextValue(toolContext, "traceId");
         traceStore.record(traceId, tool, args, truncate(result, 500), System.currentTimeMillis() - start);
+    }
+
+    /** 订单摘要：状态 + 金额 + 支付时间 + 物流，一句话覆盖查单常见追问。 */
+    private String formatOrderSummary(OrderInfo order) {
+        String logistics = Dicts.label(Dicts.LOGISTICS_STATUS, order.getLogisticsStatus());
+        return String.format(
+                "订单 %s（%s）当前状态为「%s」，支付金额为 %s 元，支付时间为 %s。当前物流状态：%s。",
+                order.getOrderNo(),
+                order.getProductName(),
+                Dicts.label(Dicts.ORDER_STATUS, order.getStatus()),
+                order.getAmount() == null ? "未知" : order.getAmount().toPlainString(),
+                order.getPayTime() == null ? "暂无（尚未支付）" : order.getPayTime().format(MINUTE),
+                logistics == null || logistics.isBlank() ? "暂无" : logistics);
     }
 
     /** 金额给模型看时统一两位小数、不带千分位 */

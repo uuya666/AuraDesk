@@ -88,11 +88,10 @@
                 + '    <option value="1">启用</option><option value="0">停用</option></select></div>'
                 + '</div>'
                 + '<div class="form-row"><label>关键词</label>'
-                + '<input id="kfKeywords" class="input" maxlength="255" placeholder="逗号分隔，例如：退货,运费,七天" '
+                + '<input id="kfKeywords" class="input" maxlength="255" '
                 + 'value="' + UI.escapeHtml(isEdit ? (item.keywords || '') : '') + '"></div>'
                 + '<div class="form-row"><label>正文</label>'
-                + '<textarea id="kfContent" style="min-height:150px">' + UI.escapeHtml(isEdit ? item.content : '') + '</textarea>'
-                + '<span class="form-hint">这段文字会被检索出来作为上下文交给模型，写得越具体，回答越准</span></div>';
+                + '<textarea id="kfContent" style="min-height:150px">' + UI.escapeHtml(isEdit ? item.content : '') + '</textarea></div>';
 
             UI.Modal.open({
                 title: isEdit ? '编辑知识库文章' : '新增知识库文章',

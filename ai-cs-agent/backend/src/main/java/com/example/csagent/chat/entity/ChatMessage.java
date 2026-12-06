@@ -29,6 +29,12 @@ public class ChatMessage {
     /** 本轮发生的工具调用次数（落库时由 AgentServiceImpl 统计 traceStore 大小写入） */
     private Integer toolCalls;
 
+    /**
+     * 本轮调用过的工具方法名，按实际调用顺序用英文逗号拼接，重复调用保留。
+     * 右侧「会话指标统计」的「工具调用」列表靠它聚合出「用了哪些工具」；老消息为空。
+     */
+    private String toolNames;
+
     private Integer costMs;
 
     /** 本轮 Prompt 消耗的 token（模型没返回 usage 时为空） */

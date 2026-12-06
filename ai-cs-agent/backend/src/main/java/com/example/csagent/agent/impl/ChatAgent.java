@@ -7,7 +7,7 @@ import com.example.csagent.agent.core.AgentException;
 import com.example.csagent.agent.core.AgentRequest;
 import com.example.csagent.agent.core.AgentResult;
 import com.example.csagent.agent.core.AgentStep;
-import org.springframework.ai.chat.client.ChatClient;
+import com.example.csagent.ai.support.ChatClientHolder;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.stereotype.Component;
 
@@ -33,10 +33,10 @@ public class ChatAgent extends AbstractAgent {
             "兜底对话：没有命中专用模块时，由客服大模型直接应答",
             List.of("chat.general"), 90);
 
-    private final ChatClient chatClient;
+    private final ChatClientHolder chatClientHolder;
 
-    public ChatAgent(ChatClient chatClient) {
-        this.chatClient = chatClient;
+    public ChatAgent(ChatClientHolder chatClientHolder) {
+        this.chatClientHolder = chatClientHolder;
     }
 
     @Override
@@ -54,7 +54,7 @@ public class ChatAgent extends AbstractAgent {
         long start = System.currentTimeMillis();
         String answer;
         try {
-            answer = chatClient.prompt()
+            answer = chatClientHolder.get().prompt()
                     .user(request.text())
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                     .call()
