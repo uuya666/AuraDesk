@@ -2,8 +2,10 @@
 .workbuddy/
 
 # ---- IDE 与编辑器本地配置 ----
+.idea/
 .openidea/
 .vscode/
+*.iml
 *.iws
 
 # ---- 构建产物 ----
